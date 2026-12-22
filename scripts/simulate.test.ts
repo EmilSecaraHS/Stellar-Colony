@@ -1,0 +1,217 @@
+// Simulează nivelurile (sectoarele) cu un jucător care cumpără optim, fără pauză. Rulare: `npm run simulate`.
+// Jucătorul alege achiziția cu cel mai mic „timp de amortizare + timp de așteptare până o poate plăti”.
+// După ultima fabrică urmează Antena și meteoriții, care nu aduc venit: jucătorul mai cumpără un upgrade
+// doar dacă se amortizează mai repede decât ar strânge banii pentru tot ce a rămas din sector.
+// Când a cules ultimul meteorit, trece prin portal. Cu IMPULSE_SECONDS > 0 cumpără pe loc
+// și tot ce costă cel mult atâtea secunde de venit (un jucător grăbit).
+// Variabile: SIM_MINUTES (implicit 180), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0).
+import { expect, it } from 'vitest';
+import { FACTORIES, MAX_LEVEL, PACE, type Owner } from '../src/data/balance';
+import { LEVEL1_TARGET_MINUTES, LEVELS } from '../src/data/config';
+import { score } from '../src/game/advisor';
+import {
+  antennaCost,
+  buildAntenna,
+  buyLevels,
+  buyPerk,
+  costFor,
+  createInitialState,
+  harvest,
+  hasNextSector,
+  income,
+  isAntennaAvailable,
+  isAvailable,
+  isCore,
+  isSectorComplete,
+  levelCost,
+  meteoriteCost,
+  meteoriteCount,
+  nextMilestone,
+  OWNERS,
+  perkOffer,
+  production,
+  step,
+  throughput,
+  travel,
+  type GameState,
+  type PerkTarget,
+} from '../src/game/engine';
+import type { Decimal } from '../src/game/numbers';
+import { formatAmount } from '../src/ui/format';
+
+const MINUTES = Number(process.env.SIM_MINUTES ?? 180);
+const DT = Number(process.env.SIM_STEP ?? 1);
+const IMPULSE_SECONDS = Number(process.env.IMPULSE_SECONDS ?? 0);
+const SHORT = Object.fromEntries([...FACTORIES.map((f, i) => [f.id, `F${i + 1}`]), ['core', 'Core']]) as Record<Owner, string>;
+
+interface Option {
+  cost: Decimal;
+  buy: (state: GameState) => GameState;
+  label: string;
+}
+
+function time(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function options(state: GameState): Option[] {
+  const list: Option[] = [];
+  const perk = (target: PerkTarget, label: string) => {
+    const offer = perkOffer(state, target);
+    if (offer) list.push({ cost: offer.cost, buy: (s) => buyPerk(s, target), label: `${label} ×${offer.value}` });
+  };
+  for (const owner of OWNERS) {
+    const level = state.levels[owner];
+    // Fabricile se deblochează în ordine.
+    if (!isAvailable(state, owner)) continue;
+    if (level < MAX_LEVEL) {
+      const label = level === 0 ? `deblocare ${SHORT[owner]}` : `${SHORT[owner]} +1`;
+      list.push({ cost: levelCost(owner, level), buy: (s) => buyLevels(s, owner, 1), label });
+      // Și „până la următoarea stea”, pe care jucătorul o vede în card și în recomandări.
+      const target = nextMilestone(level)?.level ?? MAX_LEVEL;
+      if (level > 0 && target - level > 1) {
+        list.push({
+          cost: costFor(owner, level, target - level),
+          buy: (s) => buyLevels(s, owner, target - level),
+          label: `${SHORT[owner]} → ${target}`,
+        });
+      }
+    }
+    if (level === 0) continue;
+    perk({ kind: 'multiplier', owner }, `perk ${SHORT[owner]}`);
+    if (!isCore(owner)) perk({ kind: 'speed', owner }, `viteză ${SHORT[owner]}`);
+  }
+  perk({ kind: 'revenue' }, 'rețea');
+  return list;
+}
+
+function choose(state: GameState) {
+  const rate = Math.max(income(state).toNumber(), 1e-9);
+  let best: (Option & { score: number }) | null = null;
+  let impulse: (Option & { score: number }) | null = null;
+  for (const option of options(state)) {
+    const value = score(state, option.cost, option.buy({ ...state, energy: option.cost }));
+    if (!Number.isFinite(value)) continue;
+    if (!best || value < best.score) best = { ...option, score: value };
+    const cost = option.cost.toNumber();
+    if (IMPULSE_SECONDS > 0 && cost <= IMPULSE_SECONDS * rate && state.energy.gte(option.cost) && (!impulse || value < impulse.score)) {
+      impulse = { ...option, score: value };
+    }
+  }
+  return impulse ?? best;
+}
+
+/** Următorul pas spre finalul sectorului: Antena sau un meteorit. */
+function objective(state: GameState): Option | null {
+  if (isAntennaAvailable(state)) return { cost: antennaCost(state), buy: buildAntenna, label: 'Antena' };
+  const cost = meteoriteCost(state);
+  if (cost === null) return null;
+  const index = state.harvested.length;
+  return { cost, buy: (s) => harvest(s, index), label: `meteoritul ${index + 1}` };
+}
+
+/** Cât mai costă tot ce a rămas din sector (Antena și meteoriții). */
+function remaining(state: GameState): number {
+  const { firstCost, growth } = LEVELS[state.sector].meteorites;
+  let total = state.antenna ? 0 : antennaCost(state).toNumber();
+  for (let i = state.harvested.length; i < meteoriteCount(state); i++) total += firstCost * growth ** i;
+  return total;
+}
+
+/** Cea mai lungă pauză între două cumpărări, pe intervale de timp (minute). */
+function gaps(purchases: number[], windows: [number, number][]) {
+  return windows.map(([from, to]) => {
+    const inside = purchases.filter((t) => t >= from * 60 && t <= to * 60);
+    let longest = 0;
+    for (let i = 1; i < inside.length; i++) longest = Math.max(longest, inside[i] - inside[i - 1]);
+    return { from, to, count: inside.length, longest };
+  });
+}
+
+it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cumpără optim'}`, () => {
+  let state = createInitialState();
+  const lines: string[] = [];
+  const purchases: number[] = [];
+  const levelTimes: number[] = [];
+  let levelIncome = 0;
+  let coreLimited = 0;
+  let level1 = 0;
+  let elapsed = 0;
+  const trace: string[] = [];
+
+  for (let t = DT; t <= MINUTES * 60; t += DT) {
+    elapsed = t;
+    state = step(state, DT).state;
+    if (t % 300 === 0) trace.push(`${time(t)} ${formatAmount(state.totalEarned)} (${formatAmount(income(state))}/s)`);
+    if (production(state).gt(throughput(state))) coreLimited += DT;
+
+    for (;;) {
+      const best = choose(state);
+      const goal = objective(state);
+      const rate = Math.max(income(state).toNumber(), 1e-9);
+      // Un upgrade merită doar dacă se amortizează înainte ca jucătorul să strângă tot ce a rămas din sector.
+      const saving = goal !== null && (!best || best.score > remaining(state) / rate || (IMPULSE_SECONDS > 0 && state.energy.gte(goal.cost)));
+      const pick = saving ? goal : best;
+      if (!pick || state.energy.lt(pick.cost)) break;
+      state = pick.buy(state);
+      purchases.push(t);
+      if (pick.label.startsWith('deblocare') || pick === goal) {
+        lines.push(`${time(t)}  ${pick.label}   (venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)})`);
+      }
+    }
+
+    while (isSectorComplete(state) && levelTimes.length < LEVELS.length) {
+      levelTimes.push(t);
+      const previous = levelTimes.length > 1 ? levelTimes[levelTimes.length - 2] : 0;
+      const parts = OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ');
+      lines.push(
+        `${time(t)}  === nivelul ${levelTimes.length} complet (+${time(t - previous)}): venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)} | ${parts}`,
+      );
+      if (levelTimes.length === 1) {
+        level1 = t;
+        levelIncome = income(state).toNumber();
+      }
+      if (!hasNextSector(state)) break;
+      state = travel(state);
+    }
+    if (levelTimes.length === LEVELS.length) break;
+  }
+
+  const windows = gaps(purchases, [
+    [0, 2],
+    [2, 5],
+    [5, 10],
+    [10, 20],
+    [20, 30],
+    [30, 60],
+    [60, MINUTES],
+  ]);
+  console.log(
+    [
+      `Simulare: jucător ${IMPULSE_SECONDS > 0 ? `grăbit (${IMPULSE_SECONDS} s)` : 'care cumpără optim'}, PACE ${PACE.toFixed(3)}, ținta nivelului 1: ${LEVEL1_TARGET_MINUTES} min`,
+      ...lines,
+      `Total strâns (venit), la fiecare 5 minute: ${trace.join(' · ')}`,
+      'Cea mai lungă pauză între cumpărări:',
+      ...windows.map((w) => `  ${w.from}–${w.to} min: ${w.longest} s (${w.count} cumpărări)`),
+      `Nucleul a limitat venitul ${Math.round((coreLimited / elapsed) * 100)}% din timp. La final: fabricile ${formatAmount(production(state))}/s, nucleul ${formatAmount(throughput(state))}/s.`,
+      level1 > 0
+        ? `Nivelul 1: ${time(level1)}. Ca să dureze exact ${LEVEL1_TARGET_MINUTES} min, CALIBRATED_LEVEL1_MINUTES = ${((level1 / 60) * PACE).toFixed(1)}.`
+        : 'Nivelul 1 nu s-a terminat.',
+    ].join('\n'),
+  );
+
+  if (IMPULSE_SECONDS > 0) return;
+  // Nivelul 1 durează cât ținta (±10%) și ajunge în zona ac–ad.
+  expect(level1 / 60).toBeGreaterThan(LEVEL1_TARGET_MINUTES * 0.9);
+  expect(level1 / 60).toBeLessThan(LEVEL1_TARGET_MINUTES * 1.1);
+  expect(levelIncome).toBeGreaterThanOrEqual(1e21);
+  // La început, ceva nou de cumpărat cel puțin la 30 de secunde.
+  expect(windows[0].longest).toBeLessThanOrEqual(30);
+  expect(windows[1].longest).toBeLessThanOrEqual(30);
+  // Toate nivelurile se termină, iar de la nivelul 2 încolo fiecare durează cel puțin cât cel dinainte (±10%).
+  expect(levelTimes).toHaveLength(LEVELS.length);
+  const durations = levelTimes.map((t, i) => t - (i ? levelTimes[i - 1] : 0));
+  for (let i = 2; i < durations.length; i++) expect(durations[i]).toBeGreaterThan(durations[i - 1] * 0.9);
+}, 30 * 60_000);

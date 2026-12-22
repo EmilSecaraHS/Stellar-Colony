@@ -1,0 +1,322 @@
+// Setările ușor de schimbat, într-un singur loc. Valorile economiei sunt în balance.ts.
+import type { FactoryId, Owner } from './balance';
+
+// ---------- camera ----------
+
+/**
+ * Înclinarea camerei: unghiul dintre privirea ei și solul asteroidului, în grade. 90 = drept de sus;
+ * cu cât e mai mic, cu atât privirea e mai culcată și se vede mai mult din orizontul curbat.
+ * E unghiul modului „Fixed”, cel de la pornire; jucătorul îl poate schimba din setări (View mode).
+ */
+export const CAMERA_TILT_DEG = 35;
+
+/** Limitele glisorului din modul „Custom angle”, în grade. */
+export const CUSTOM_TILT_MIN = 20;
+export const CUSTOM_TILT_MAX = 75;
+
+/** Modul „Free cam”: cât se poate culca sau ridica privirea (deasupra solului) și cât de aproape sau departe merge camera. */
+export const FREE_TILT_MIN = 14;
+export const FREE_TILT_MAX = 86;
+export const FREE_DISTANCE_MIN = 4.5;
+export const FREE_DISTANCE_MAX = 38;
+
+/** Rotirea camerei în jurul verticalei, în grade: 0 = nucleul sus, 45 = colonia văzută pe diagonală. */
+export const CAMERA_YAW_DEG = 45;
+
+/** Unghiul de vedere vertical al camerei, în grade. */
+export const CAMERA_FOV_DEG = 40;
+
+/**
+ * Distanța camerei față de punctul privit, în unități de scenă: la pornire și limitele zoom-ului.
+ * Pe telefon se schimbă ciupind ecranul, pe desktop cu Ctrl + rotița.
+ */
+export const CAMERA_DISTANCE = 13;
+export const CAMERA_DISTANCE_MIN = 6;
+export const CAMERA_DISTANCE_MAX = 26;
+
+// ---------- asteroidul (scena 3D) ----------
+
+/**
+ * Raza asteroidului, în unități de scenă (o unitate = 100 px din planul hărții, deci o parcelă are 1,28).
+ * Colonia stă pe calota de sus; cu cât raza e mai mică, cu atât suprafața se curbează mai tare.
+ */
+export const ASTEROID_RADIUS = 22;
+
+/** Rezoluția maximă a randării (raportul de pixeli), ca jocul să rămână fluid pe telefoanele cu ecran dens. */
+export const RENDER_MAX_PIXEL_RATIO = 2;
+
+/** De la ce distanță a camerei clădirile trec pe modelul simplificat (LOD), iar etichetele își ascund numele. */
+export const LOD_DISTANCE = 30;
+export const LABEL_NAMES_UNTIL = 22;
+
+// ---------- plăcile locațiilor ----------
+
+/**
+ * Mărimile plăcilor pe planul hărții, înainte de perspectivă. Fabricile de bază sunt pătrate,
+ * iar cele de tier înalt (și nucleul) sunt dreptunghiuri verticale.
+ */
+export const TILE_PRESETS = {
+  /** Compactă: pentru telefoane, cu multe locații vizibile deodată. */
+  A: { square: { width: 96, height: 96 }, tall: { width: 96, height: 128 } },
+  /** Echilibrată: detaliile imaginii se văd bine și placa rămâne ușor de apăsat. */
+  B: { square: { width: 128, height: 128 }, tall: { width: 128, height: 176 } },
+  /** Mare: pentru tabletă și desktop, unde imaginea fabricii e vedeta. */
+  C: { square: { width: 160, height: 160 }, tall: { width: 160, height: 224 } },
+} as const;
+
+export type TilePresetName = keyof typeof TILE_PRESETS;
+export const TILE_PRESET: TilePresetName = 'B';
+
+/** Spațiul dintre plăci, pe planul hărții (16–24 px). */
+export const TILE_GAP = 20;
+/** Rotunjirea colțurilor plăcilor (8–12 px). */
+export const TILE_RADIUS = 10;
+/** De la a câta fabrică (numărând de la 1) plăcile devin dreptunghiuri verticale. */
+export const TALL_FROM_TIER = 5;
+
+// ---------- nivelurile (sectoarele) ----------
+
+/**
+ * Cât durează nivelul 1, în minute de joc activ, pentru un jucător care cumpără bine. Ritmul economiei
+ * se potrivește după această valoare (PACE din balance.ts); `npm run simulate` verifică rezultatul.
+ */
+export const LEVEL1_TARGET_MINUTES = 28;
+
+export interface Meteorites {
+  /** Câți meteoriți sunt răspândiți pe hartă după ce se construiește Antena. */
+  count: number;
+  /** Prețul primului meteorit cules. */
+  firstCost: number;
+  /** De câte ori costă fiecare meteorit mai mult decât cel dinainte. */
+  growth: number;
+}
+
+export interface Level {
+  /** Numele sectorului, pe harta sectoarelor. */
+  name: string;
+  /**
+   * Pragul de Stellar Energy al sectorului (toată energia strânsă de la începutul jocului).
+   * Bara din HUD arată drumul spre el până la construirea Antenei.
+   */
+  checkpoint: number;
+  /** Prețul Antenei, ultima unitate a sectorului. Se deschide după ultima fabrică. */
+  antennaCost: number;
+  /** Etapa de după Antenă. Când sunt culeși toți, apare portalul spre sectorul următor. */
+  meteorites: Meteorites;
+}
+
+/**
+ * Nivelurile, în ordine. Un sector: fabricile, apoi Antena, apoi meteoriții, apoi portalul.
+ * Prin portal, colonia trece în sectorul următor: clădirile rămân cum sunt și primesc ×2
+ * (SECTOR_BOOST din balance.ts), iar Antena și meteoriții o iau de la capăt.
+ * Sectorul 1 are 10 meteoriți; fiecare sector următor are cu 2 mai mulți.
+ */
+export const LEVELS: readonly Level[] = [
+  { name: 'Abandoned Asteroid', checkpoint: 1e23, antennaCost: 3e21, meteorites: { count: 10, firstCost: 5e21, growth: 1.35 } },
+  { name: 'Frost Belt', checkpoint: 3e27, antennaCost: 3e26, meteorites: { count: 12, firstCost: 6e26, growth: 1.3 } },
+  { name: 'Iron Moon', checkpoint: 1e32, antennaCost: 8e29, meteorites: { count: 14, firstCost: 1.6e30, growth: 1.25 } },
+  { name: 'Crimson Nebula', checkpoint: 8e32, antennaCost: 5e32, meteorites: { count: 16, firstCost: 3.3e32, growth: 1.2 } },
+  { name: 'Galactic Rim', checkpoint: 3e34, antennaCost: 1e33, meteorites: { count: 18, firstCost: 5.6e32, growth: 1.2 } },
+];
+
+// ---------- capitolele: misiunile și upgrade-urile ----------
+
+/** O misiune: o țintă de atins, cu bară de progres în panoul de misiuni. */
+export type Mission =
+  /** Deblochează o fabrică. */
+  | { kind: 'unlock'; unit: FactoryId }
+  /** Duce o fabrică sau nucleul la un nivel. */
+  | { kind: 'level'; unit: Owner; level: number }
+  /** Strânge atâta Stellar Energy de la începutul jocului. */
+  | { kind: 'earn'; amount: number }
+  /** Ajunge la atâta Stellar Energy pe secundă. */
+  | { kind: 'income'; amount: number }
+  /** Construiește Antena sectorului capitolului. */
+  | { kind: 'antenna' }
+  /** Culege toți meteoriții sectorului capitolului. */
+  | { kind: 'meteorites' };
+
+/** Un upgrade din panoul Perks, cu treapta lui (de la 1): de exemplu a doua treaptă de producție a nucleului. */
+export type ChapterUpgrade =
+  | { kind: 'multiplier'; owner: Owner; tier: number }
+  | { kind: 'speed'; owner: FactoryId; tier: number }
+  | { kind: 'storage'; tier: number }
+  | { kind: 'revenue'; tier: number };
+
+export interface Chapter {
+  title: string;
+  /** Sectoarele (nivelurile) capitolului, de la 0. Capitolul e cel curent cât timp colonia e într-unul din ele. */
+  sectors: readonly number[];
+  missions: readonly Mission[];
+  upgrades: readonly ChapterUpgrade[];
+}
+
+const unlock = (unit: FactoryId): Mission => ({ kind: 'unlock', unit });
+const level = (unit: Owner, target: number): Mission => ({ kind: 'level', unit, level: target });
+const earn = (amount: number): Mission => ({ kind: 'earn', amount });
+const perSecond = (amount: number): Mission => ({ kind: 'income', amount });
+const ANTENNA_MISSION: Mission = { kind: 'antenna' };
+const METEORITES_MISSION: Mission = { kind: 'meteorites' };
+const output = (owner: Owner, tier: number): ChapterUpgrade => ({ kind: 'multiplier', owner, tier });
+const speed = (owner: FactoryId, tier: number): ChapterUpgrade => ({ kind: 'speed', owner, tier });
+
+/**
+ * Capitolele, în ordine: fiecare e o perioadă a jocului (capitolul 1 = sectorul 1). Panoul de misiuni arată
+ * capitolul curent; cele trecute se pot deschide din tab-uri, iar cele viitoare apar blocate.
+ */
+export const CHAPTERS: readonly Chapter[] = [
+  {
+    title: 'First Light',
+    sectors: [0],
+    missions: [
+      unlock('f2'),
+      level('f1', 25),
+      unlock('f3'),
+      unlock('f4'),
+      level('core', 25),
+      earn(1e9),
+      unlock('f5'),
+      unlock('f6'),
+      unlock('f7'),
+      perSecond(1e15),
+      unlock('f8'),
+      ANTENNA_MISSION,
+      METEORITES_MISSION,
+    ],
+    upgrades: [
+      { kind: 'revenue', tier: 1 },
+      output('f1', 1),
+      output('core', 1),
+      { kind: 'storage', tier: 1 },
+      output('f2', 1),
+      speed('f1', 1),
+      output('f3', 1),
+      { kind: 'revenue', tier: 2 },
+    ],
+  },
+  {
+    title: 'Into the Cold',
+    sectors: [1],
+    missions: [level('f5', 100), level('f6', 100), level('f7', 100), level('f8', 100), level('core', 150), earn(1e27), ANTENNA_MISSION, METEORITES_MISSION],
+    upgrades: [output('f7', 5), speed('f7', 3), output('f8', 3), speed('f8', 2), output('f7', 6), output('f8', 4)],
+  },
+  {
+    title: 'Iron and Fire',
+    sectors: [2],
+    missions: [level('f5', 200), level('f6', 200), level('f7', 200), level('f8', 150), level('core', 200), perSecond(1e30), ANTENNA_MISSION, METEORITES_MISSION],
+    upgrades: [output('f8', 5), speed('f8', 3), output('f8', 6)],
+  },
+  {
+    title: 'The Red Veil',
+    sectors: [3],
+    missions: [level('f8', 200), earn(1e33), perSecond(2e31), ANTENNA_MISSION, METEORITES_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'Edge of the Galaxy',
+    sectors: [4],
+    missions: [earn(1e35), perSecond(4e31), ANTENNA_MISSION, METEORITES_MISSION],
+    upgrades: [],
+  },
+];
+
+// ---------- numele fabricilor ----------
+
+export interface NamedBuilding {
+  name: string;
+  /** O propoziție care leagă clădirea de cea dinainte. */
+  lore: string;
+}
+
+export interface NameSet {
+  title: string;
+  /** Nucleul: adună tot ce produc fabricile și îl eliberează ca Stellar Energy. */
+  core: NamedBuilding;
+  /** Antena: ultima unitate a sectorului; găsește meteoriții de cules. */
+  antenna: NamedBuilding;
+  /** Cele 8 fabrici, în ordinea deblocării: fiecare e un pas tehnologic peste cea dinainte. */
+  factories: readonly [NamedBuilding, NamedBuilding, NamedBuilding, NamedBuilding, NamedBuilding, NamedBuilding, NamedBuilding, NamedBuilding];
+}
+
+/** Cele cinci seturi de nume, toate pe aceeași poveste. Jocul folosește setul ales în NAME_SET. */
+export const NAME_SETS = {
+  1: {
+    title: 'Industrial space',
+    core: { name: 'Colony Core', lore: 'The Colony Core gathers what every factory makes and releases it to the colony as Stellar Energy.' },
+    antenna: { name: 'Deep-Space Antenna', lore: 'The Deep-Space Antenna listens past the asteroid and finds the meteorites drifting around it. Harvest them all to open the way on.' },
+    factories: [
+      { name: 'Rock Forge', lore: "The Rock Forge crushes the asteroid's raw stone and smelts the colony's first usable metal." },
+      { name: 'Solar Smelter', lore: "The Solar Smelter focuses starlight on the Forge's crude metal and melts it into pure alloy." },
+      { name: 'Ion Refinery', lore: "The Ion Refinery purifies the molten alloy into charged ions, ready to feed the colony's first reactor." },
+      { name: 'Plasma Reactor', lore: "The Plasma Reactor ignites the Refinery's ions into a plasma hot enough to power a city." },
+      { name: 'Graviton Tower', lore: "The Graviton Tower bends the Reactor's plasma with artificial gravity and squeezes out energy no flame could." },
+      { name: 'Quantum Matrix', lore: "The Quantum Matrix folds the Tower's gravity waves into lattices of probability, each one a battery." },
+      { name: 'Stellar Heart', lore: "The Stellar Heart pours the Matrix's lattices into a captive star that beats at the colony's center." },
+      { name: 'Singularity Gate', lore: 'The Singularity Gate draws on the Stellar Heart to tear open a doorway to the next sector.' },
+    ],
+  },
+  2: {
+    title: 'Technological alchemy',
+    core: { name: 'Great Athanor', lore: "The Great Athanor, the alchemists' undying furnace, gathers every work and turns it into Stellar Energy." },
+    antenna: { name: 'Astrolabe Spire', lore: 'The Astrolabe Spire reads the sky and marks every meteorite worth gathering for the next great work.' },
+    factories: [
+      { name: 'Ore Workshop', lore: 'In the Ore Workshop, the first colonists hammer asteroid ore into ingots by hand.' },
+      { name: 'Crucible of Light', lore: "The Crucible of Light melts the Workshop's ingots in a pool of captured sunlight." },
+      { name: 'Ether Distillery', lore: "The Ether Distillery boils the Crucible's liquid light down to a shimmering ether." },
+      { name: 'Photon Alembic', lore: "The Photon Alembic condenses the Distillery's ether into pure photons, drop by drop." },
+      { name: 'Nebula Furnace', lore: "The Nebula Furnace burns the Alembic's photons inside a cloud of newborn gas." },
+      { name: 'Antimatter Laboratory', lore: "The Antimatter Laboratory distills the Furnace's fire into its mirror image, antimatter." },
+      { name: 'Cosmic Sanctuary', lore: "The Cosmic Sanctuary balances matter against the Laboratory's antimatter in perfect silence." },
+      { name: 'Altar of Infinity', lore: "The Altar of Infinity offers the Sanctuary's balance to the void and receives endless energy back." },
+    ],
+  },
+  3: {
+    title: 'Colony and expansion',
+    core: { name: 'Command Base', lore: 'The Command Base gathers everything the colony makes and releases it as Stellar Energy.' },
+    antenna: { name: 'Long-Range Array', lore: 'The Long-Range Array scans the sector and maps the meteorites the colony needs before it can move on.' },
+    factories: [
+      { name: 'Prospector Outpost', lore: 'The Prospector Outpost marks the first rich veins on the abandoned asteroid.' },
+      { name: 'Extraction Station', lore: 'The Extraction Station drills the veins the Outpost found and lifts their ore to the surface.' },
+      { name: 'Energy Hub', lore: "The Energy Hub turns the Station's ore into power and wires it across the young colony." },
+      { name: 'Orbital Citadel', lore: "The Orbital Citadel rises on the Hub's power, a fortress that harvests energy from orbit." },
+      { name: 'Collector Ring', lore: 'The Collector Ring reaches out from the Citadel to catch every stray ray around the asteroid.' },
+      { name: 'Dyson Sphere', lore: 'The Dyson Sphere closes the Ring into a shell around a star and drinks all of its light.' },
+      { name: 'Galactic Nexus', lore: 'The Galactic Nexus links the Sphere to distant stars and pulls their energy across the dark.' },
+      { name: 'Architect of the Universe', lore: 'The Architect of the Universe uses the Nexus to shape new stars where none existed.' },
+    ],
+  },
+  4: {
+    title: 'Minimal and modern',
+    core: { name: 'Hub Zero', lore: 'Hub Zero gathers every output and releases it as Stellar Energy.' },
+    antenna: { name: 'Signal Mast', lore: 'Signal Mast finds the meteorites nearby. Collect them all to open the next sector.' },
+    factories: [
+      { name: 'Alpha Mine', lore: 'Alpha Mine cuts the first raw matter out of the asteroid.' },
+      { name: 'Beta Cell', lore: "Beta Cell stores Alpha's matter as compact, stable charge." },
+      { name: 'Gamma Core', lore: "Gamma Core fuses Beta's charge into a dense, radiant core." },
+      { name: 'Delta Turbine', lore: "Delta Turbine spins Gamma's radiance into a steady current." },
+      { name: 'Epsilon Prism', lore: "Epsilon Prism splits Delta's current into beams of pure light." },
+      { name: 'Zeta Vortex', lore: "Zeta Vortex twists Epsilon's beams into a spiral that feeds itself." },
+      { name: 'Omega Crown', lore: "Omega Crown rings Zeta's spiral with a halo of fusion." },
+      { name: 'Absolute Echo', lore: "Absolute Echo repeats Omega's halo forever, with nothing lost." },
+    ],
+  },
+  5: {
+    title: 'Mythic cosmos',
+    core: { name: 'The Pantheon', lore: "The Pantheon gathers the gods' works and grants them to the colony as Stellar Energy." },
+    antenna: { name: 'Hermes’ Beacon', lore: 'Hermes’ Beacon calls the wandering stones down to the asteroid. Gather them and the way opens.' },
+    factories: [
+      { name: "Titans' Hammer", lore: "The Titans' Hammer splits the asteroid's rock with blows that echo through space." },
+      { name: "Prometheus' Fire", lore: "Prometheus' Fire lights the rock the Hammer broke and gives the colony its first flame." },
+      { name: "Aurora's Fountain", lore: "Aurora's Fountain cools Prometheus' Fire into rivers of colored light." },
+      { name: 'Eye of the Storm', lore: "The Eye of the Storm whirls the Fountain's light into a tempest of pure charge." },
+      { name: 'Throne of Constellations', lore: "The Throne of Constellations commands the Storm's charge to flow like starlight." },
+      { name: 'Seal of Eternity', lore: "The Seal of Eternity locks the Throne's starlight so it never fades." },
+      { name: 'Primordial Light', lore: 'The Primordial Light breaks the Seal and releases the first light of the universe.' },
+      { name: "Creator's Dream", lore: 'The Creator\'s Dream turns the Primordial Light into worlds yet to come.' },
+    ],
+  },
+} as const satisfies Record<number, NameSet>;
+
+export type NameSetId = keyof typeof NAME_SETS;
+/** Setul de nume folosit în joc (1–5). */
+export const NAME_SET: NameSetId = 1;

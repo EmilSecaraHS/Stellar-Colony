@@ -1,0 +1,87 @@
+// Valorile de balans. Ritmul se verifică cu `npm run simulate`; numele și povestea fabricilor sunt în config.ts.
+import { LEVEL1_TARGET_MINUTES } from './config';
+
+export const MAX_LEVEL = 200;
+/** Creșterea prețului de la un nivel la următorul, la toate fabricile. */
+export const LEVEL_GROWTH = 1.15;
+
+export interface Milestone {
+  level: number;
+  /** De câte ori crește producția pe ciclu. */
+  output: number;
+  /** De câte ori se scurtează ciclul. */
+  speed: number;
+}
+
+/** Cele cinci stele ale fiecărei clădiri. Efectele se cumulează. */
+export const MILESTONES: readonly Milestone[] = [
+  { level: 25, output: 2, speed: 1 },
+  { level: 50, output: 1, speed: 2 },
+  { level: 100, output: 3, speed: 1 },
+  { level: 150, output: 1, speed: 2 },
+  { level: 200, output: 5, speed: 1 },
+];
+
+/** Fiecare sector nou dublează producția tuturor clădirilor, inclusiv a nucleului. */
+export const SECTOR_BOOST = 2;
+
+/**
+ * Cât durează nivelul 1 cu valorile de mai jos și PACE = 1, după `npm run simulate`.
+ * Dacă schimbi economia, rulează simularea și pune aici valoarea pe care o propune.
+ */
+export const CALIBRATED_LEVEL1_MINUTES = 27.1;
+/** Toată producția se înmulțește cu PACE, ca nivelul 1 să dureze cât LEVEL1_TARGET_MINUTES din config.ts. */
+export const PACE = CALIBRATED_LEVEL1_MINUTES / LEVEL1_TARGET_MINUTES;
+
+/** Perkurile se cumulează, în ordine: primele trei perkuri de producție dau ×2 × ×3 × ×5 = ×30. */
+export const MULTIPLIERS: readonly number[] = [2, 3, 5, 10, 100, 200];
+export const SPEEDS: readonly number[] = [2, 2, 2];
+/** Perkurile rețelei se aplică la toată energia eliberată de nucleu. */
+export const REVENUES: readonly number[] = [2, 3];
+/** Fiecare perk de depozit dublează cât încape în nucleu. */
+export const STORAGES: readonly number[] = [2, 2, 2];
+
+/** Un perk costă de atâtea ori prețul unui nivel de referință al fabricii sau al nucleului. */
+export const PERK_FACTOR = 20;
+export const MULTIPLIER_LEVELS: readonly number[] = [25, 50, 75, 100, 140, 175];
+export const SPEED_LEVELS: readonly number[] = [40, 90, 140];
+export const STORAGE_LEVELS: readonly number[] = [30, 80, 130];
+export const REVENUE_COSTS: readonly number[] = [1e6, 1e16];
+
+/** Fabricile, în ordinea deblocării. Numele, povestea și imaginile sunt în altă parte; aici e doar economia. */
+export const FACTORIES = [
+  {
+    id: 'f1',
+    /** Prețul de deblocare. Prima fabrică pornește deblocată, iar aici e prețul de bază al nivelurilor ei. */
+    unlockCost: 10,
+    /** În câte secunde își scoate fabrica prețul de deblocare, la nivelul 1. */
+    payback: 4,
+    /** Secunde pe ciclu de producție, fără perkuri și stele. */
+    cycle: 1,
+  },
+  { id: 'f2', unlockCost: 300, payback: 4, cycle: 2 },
+  { id: 'f3', unlockCost: 1.5e4, payback: 6, cycle: 3 },
+  { id: 'f4', unlockCost: 1e6, payback: 8, cycle: 4 },
+  { id: 'f5', unlockCost: 5e8, payback: 11, cycle: 6 },
+  { id: 'f6', unlockCost: 3e11, payback: 14, cycle: 8 },
+  { id: 'f7', unlockCost: 2e14, payback: 18, cycle: 11 },
+  { id: 'f8', unlockCost: 1e19, payback: 23, cycle: 15 },
+] as const;
+
+export type FactoryId = (typeof FACTORIES)[number]['id'];
+export type Owner = FactoryId | 'core';
+
+/** Pâlnia: strânge producția tuturor fabricilor și o eliberează ca Stellar Energy, la interval. */
+export const CORE = {
+  id: 'core',
+  /** Prețul nivelului 2; fiecare nivel următor costă de `growth` ori mai mult. Ieftin la început, ca nucleul să nu țină pe loc primele minute. */
+  cost: 100,
+  growth: 1.27,
+  /** La câte secunde eliberează un lot din depozit, fără stele. */
+  interval: 5,
+  /** Unități pe secundă la nivelul 1; fiecare nivel le înmulțește cu `levelGrowth`. */
+  rate: 120,
+  levelGrowth: 1.245,
+  /** Depozitul ține cât eliberează nucleul în atâtea secunde (o oră). */
+  storageSeconds: 3600,
+} as const;

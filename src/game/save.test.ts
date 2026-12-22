@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { buyPerk, createInitialState, type GameState } from './engine';
+import { Decimal } from './numbers';
+import { OutdatedSaveError, parseSave, SAVE_VERSION, serializeSave } from './save';
+
+const START = 1_800_000_000_000;
+
+function sample(): GameState {
+  const s = buyPerk({ ...createInitialState(), energy: new Decimal('1e400') }, { kind: 'multiplier', owner: 'f1' });
+  return {
+    ...s,
+    stock: new Decimal(14.5),
+    levels: { ...s.levels, f2: 12 },
+    progress: { ...s.progress, f1: 0.25 },
+    sector: 2,
+  };
+}
+
+function errorOf(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  return null;
+}
+
+describe('formatul salvării', () => {
+  it('păstrează toată starea, inclusiv sumele foarte mari', () => {
+    const state = sample();
+    const loaded = parseSave(serializeSave({ state, savedAt: START }));
+    expect(loaded.savedAt).toBe(START);
+    expect(loaded.state.energy.eq(state.energy)).toBe(true);
+    expect(loaded.state.stock.toNumber()).toBe(14.5);
+    expect(loaded.state.levels).toEqual(state.levels);
+    expect(loaded.state.progress).toEqual(state.progress);
+    expect(loaded.state.multipliers).toEqual(state.multipliers);
+    expect(loaded.state.sector).toBe(2);
+  });
+
+  it('recunoaște o salvare din pădure (versiunile 1 și 2)', () => {
+    const old = JSON.stringify({ version: 1, savedAt: START, state: { acorns: '5', animals: {}, upgrades: [] } });
+    expect(errorOf(() => parseSave(old))).toBeInstanceOf(OutdatedSaveError);
+  });
+
+  it('o salvare fără sector pornește din primul sector', () => {
+    const data = JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
+    delete data.state.sector;
+    expect(parseSave(JSON.stringify(data)).state.sector).toBe(0);
+  });
+
+  it('păstrează unitățile nedeschise (punctul roșu)', () => {
+    const state = { ...createInitialState(), unseen: ['f2', 'f3'] as GameState['unseen'] };
+    expect(parseSave(serializeSave({ state, savedAt: START })).state.unseen).toEqual(['f2', 'f3']);
+  });
+
+  it('o salvare din versiunea 3 se citește mai departe, cu unitatea disponibilă marcată ca nouă', () => {
+    const data = JSON.parse(serializeSave({ state: { ...sample(), sector: 0 }, savedAt: START }));
+    data.version = 3;
+    delete data.state.unseen;
+    const loaded = parseSave(JSON.stringify(data)).state;
+    expect(loaded.levels.f2).toBe(12);
+    expect(loaded.unseen).toEqual(['f3']);
+  });
+
+  it('păstrează Antena și meteoriții culeși', () => {
+    const state = { ...createInitialState(), antenna: true, harvested: [4, 0, 7] };
+    const loaded = parseSave(serializeSave({ state, savedAt: START })).state;
+    expect(loaded.antenna).toBe(true);
+    expect(loaded.harvested).toEqual([4, 0, 7]);
+  });
+
+  it('o fabrică lipsă din salvare primește valorile de pornire', () => {
+    const data = JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
+    delete data.state.levels.f6;
+    expect(parseSave(JSON.stringify(data)).state.levels.f6).toBe(0);
+  });
+
+  const valid = () => JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
+  const withState = (changes: object) => JSON.stringify({ ...valid(), state: { ...valid().state, ...changes } });
+
+  it.each([
+    ['text care nu e JSON', 'energie'],
+    ['null', 'null'],
+    ['versiune viitoare', JSON.stringify({ ...valid(), version: SAVE_VERSION + 1 })],
+    ['unitate nouă inexistentă', withState({ unseen: ['f99'] })],
+    ['meteoriți fără Antenă', withState({ harvested: [1] })],
+    ['același meteorit de două ori', withState({ antenna: true, harvested: [2, 2] })],
+    ['meteorit inexistent', withState({ antenna: true, harvested: [99] })],
+    ['antenă care nu e da/nu', withState({ antenna: 'yes' })],
+    ['fără oră', JSON.stringify({ ...valid(), savedAt: null })],
+    ['sumă negativă', withState({ energy: '-5' })],
+    ['sumă NaN', withState({ stock: 'NaN' })],
+    ['nivel peste 200', withState({ levels: { f1: 201 } })],
+    ['nivel fracționar', withState({ levels: { f1: 1.5 } })],
+    ['nucleu la nivelul 0', withState({ levels: { core: 0 } })],
+    ['progres peste 1', withState({ progress: { f1: 1.2 } })],
+    ['prea multe perkuri', withState({ multipliers: { f1: 7 } })],
+    ['sector inexistent', withState({ sector: 99 })],
+  ])('respinge: %s', (_name, raw) => {
+    const error = errorOf(() => parseSave(raw));
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(OutdatedSaveError);
+  });
+});
