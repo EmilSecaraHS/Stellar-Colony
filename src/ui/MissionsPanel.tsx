@@ -1,0 +1,285 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { CORE } from '../data/balance';
+import { CHAPTERS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
+import { ANTENNA, antennaCost, income, levelCost, perkOffer, type GameState, type UnitId } from '../game/engine';
+import {
+  chapterCount,
+  chapterMeteorites,
+  chapterOf,
+  chapterState,
+  missionProgress,
+  perkTargetOf,
+  upgradeProgress,
+  upgradeValue,
+  type Progress,
+} from '../game/missions';
+import { Bar, Thumb } from './decor';
+import { ART, METEORITE_ART, nameOf, type Art } from './factories';
+import { formatAmount, formatRate } from './format';
+import { CheckIcon, EnergyIcon, LockIcon, MissionsIcon } from './icons';
+import { SectionHead, Sheet } from './panels';
+import { C, display } from './theme';
+import { Txt } from './Txt';
+
+interface MissionsPanelProps {
+  state: GameState;
+  /** Duce camera la o unitate și îi deschide cardul. */
+  onUnit: (unit: UnitId) => void;
+  /** Duce camera la următorul meteorit. */
+  onMeteorite: () => void;
+  /** Deschide panoul Perks. */
+  onPerks: () => void;
+  onClose: () => void;
+}
+
+const STATUS_LABEL = { locked: 'Locked', active: 'In progress', done: 'Done' } as const;
+
+/** Iconița unui rând: ilustrația unei unități sau energia. */
+type RowIcon = { art: Art } | 'energy';
+
+interface RowProps {
+  icon: RowIcon;
+  title: string;
+  progress: Progress;
+  /** Valoarea de acum față de țintă, doar pentru ce e în curs. */
+  value?: string;
+  onPress?: () => void;
+}
+
+function Row({ icon, title, progress, value, onPress }: RowProps) {
+  const { status, fill } = progress;
+  const locked = status === 'locked';
+  const statusColors = { locked: [C.hull3, C.textDim], active: ['rgba(255, 181, 71, 0.14)', C.amber2], done: ['rgba(126, 226, 184, 0.14)', C.done] }[status];
+  const body: ReactNode = (
+    <>
+      {icon === 'energy' ? (
+        <View style={styles.energyIcon}>
+          <Thumb art={EmptyArt} size={34} radius={8} />
+          <View style={[StyleSheet.absoluteFill, styles.center]}>
+            <EnergyIcon size={20} color={C.amber} />
+          </View>
+        </View>
+      ) : (
+        <Thumb art={icon.art} size={34} radius={8} dimmed={locked} />
+      )}
+      <View style={styles.main}>
+        <Txt style={styles.title}>{title}</Txt>
+        <View style={styles.track}>
+          <Bar fill={fill} height={6} radius={3} track={C.hull3} color={status === 'done' ? C.doneBar : C.amber} style={styles.bar} />
+          {status === 'active' && value && <Txt style={styles.amount}>{value}</Txt>}
+        </View>
+      </View>
+      <View style={[styles.status, { backgroundColor: statusColors[0] }]}>
+        {status === 'done' && <CheckIcon size={13} color={statusColors[1]} />}
+        {status === 'locked' && <LockIcon size={13} color={statusColors[1]} />}
+        <Txt style={[styles.statusText, { color: statusColors[1] }]}>{STATUS_LABEL[status]}</Txt>
+      </View>
+    </>
+  );
+  const rowStyle = [styles.row, locked && styles.rowLocked];
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [...rowStyle, pressed && styles.rowPressed]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={rowStyle}>{body}</View>
+  );
+}
+
+/** Fără ilustrație: doar fundalul miniaturii, sub iconița de energie. */
+const EmptyArt: Art = () => null;
+
+const art = (unit: UnitId): RowIcon => ({ art: ART[unit] });
+
+function missionRow(state: GameState, mission: Mission, chapter: Chapter, props: MissionsPanelProps, key: number) {
+  const progress = missionProgress(state, mission, chapter);
+  switch (mission.kind) {
+    case 'unlock':
+      return (
+        <Row
+          key={key}
+          icon={art(mission.unit)}
+          title={`Unlock ${nameOf(mission.unit)}`}
+          progress={progress}
+          value={`${formatAmount(state.energy)} / ${formatAmount(levelCost(mission.unit, 0))}`}
+          onPress={() => props.onUnit(mission.unit)}
+        />
+      );
+    case 'level':
+      return (
+        <Row
+          key={key}
+          icon={art(mission.unit)}
+          title={`${nameOf(mission.unit)} to level ${mission.level}`}
+          progress={progress}
+          value={`Lv ${state.levels[mission.unit]}/${mission.level}`}
+          onPress={() => props.onUnit(mission.unit)}
+        />
+      );
+    case 'earn':
+      return (
+        <Row
+          key={key}
+          icon="energy"
+          title={`Earn ${formatAmount(mission.amount)} Stellar Energy`}
+          progress={progress}
+          value={`${formatAmount(state.totalEarned)} / ${formatAmount(mission.amount)}`}
+        />
+      );
+    case 'income':
+      return <Row key={key} icon="energy" title={`Reach ${formatAmount(mission.amount)}/s`} progress={progress} value={`${formatRate(income(state))}/s`} />;
+    case 'antenna':
+      return (
+        <Row
+          key={key}
+          icon={art(ANTENNA)}
+          title={`Build the ${nameOf(ANTENNA)}`}
+          progress={progress}
+          value={`${formatAmount(state.energy)} / ${formatAmount(antennaCost(state))}`}
+          onPress={progress.status === 'active' ? () => props.onUnit(ANTENNA) : undefined}
+        />
+      );
+    case 'meteorites':
+      return (
+        <Row
+          key={key}
+          icon={{ art: METEORITE_ART }}
+          title={`Harvest ${chapterMeteorites(chapter)} meteorites`}
+          progress={progress}
+          value={`${state.harvested.length}/${chapterMeteorites(chapter)}`}
+          onPress={progress.status === 'active' ? props.onMeteorite : undefined}
+        />
+      );
+  }
+}
+
+function upgradeTitle(upgrade: ChapterUpgrade) {
+  const value = `×${upgradeValue(upgrade)}`;
+  switch (upgrade.kind) {
+    case 'multiplier':
+      return `${nameOf(upgrade.owner)} output ${value}`;
+    case 'speed':
+      return `${nameOf(upgrade.owner)} speed ${value}`;
+    case 'storage':
+      return `${nameOf(CORE.id)} storage ${value}`;
+    case 'revenue':
+      return `Network output ${value}`;
+  }
+}
+
+function upgradeIcon(upgrade: ChapterUpgrade): RowIcon {
+  if (upgrade.kind === 'revenue') return 'energy';
+  return art(upgrade.kind === 'storage' ? CORE.id : upgrade.owner);
+}
+
+/**
+ * Progresul misiunilor, pe capitole: implicit capitolul curent, ca jucătorul să nu fie copleșit.
+ * Capitolele trecute se deschid din tab-uri; cele viitoare sunt blocate.
+ */
+export function MissionsPanel(props: MissionsPanelProps) {
+  const { state, onPerks, onClose } = props;
+  const [shown, setShown] = useState(() => chapterOf(state.sector));
+  const chapter = CHAPTERS[shown];
+  const { done, total } = chapterCount(state, shown);
+
+  return (
+    <Sheet
+      icon={<MissionsIcon size={26} color={C.amber} />}
+      title="Missions"
+      subtitle={`Chapter ${shown + 1} · ${chapter.title} · ${done}/${total} done`}
+      onClose={onClose}
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsContent} accessibilityRole="tablist">
+        {CHAPTERS.map((item, i) => {
+          const when = chapterState(state, i);
+          const selected = i === shown;
+          return (
+            <Pressable
+              key={item.title}
+              accessibilityRole="tab"
+              accessibilityState={{ selected, disabled: when === 'future' }}
+              accessibilityLabel={`Chapter ${i + 1}, ${item.title}${when === 'future' ? ', locked' : when === 'past' ? ', finished' : ''}`}
+              disabled={when === 'future'}
+              onPress={() => setShown(i)}
+              style={[styles.tab, selected && styles.tabOn, when === 'future' && styles.tabOff]}
+            >
+              {when === 'future' && <LockIcon size={13} color={C.textDim} />}
+              {when === 'past' && <CheckIcon size={13} color={C.done} />}
+              <Txt style={[styles.tabText, selected && styles.tabTextOn]}>Ch. {i + 1}</Txt>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <SectionHead>Missions</SectionHead>
+      <View style={styles.list}>{chapter.missions.map((mission, i) => missionRow(state, mission, chapter, props, i))}</View>
+
+      {chapter.upgrades.length > 0 && (
+        <>
+          <SectionHead>Upgrades</SectionHead>
+          <View style={styles.list}>
+            {chapter.upgrades.map((upgrade, i) => {
+              const offer = perkOffer(state, perkTargetOf(upgrade));
+              return (
+                <Row
+                  key={i}
+                  icon={upgradeIcon(upgrade)}
+                  title={upgradeTitle(upgrade)}
+                  progress={upgradeProgress(state, upgrade)}
+                  value={offer ? `${formatAmount(state.energy)} / ${formatAmount(offer.cost)}` : undefined}
+                  onPress={onPerks}
+                />
+              );
+            })}
+          </View>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabs: { marginTop: -2, marginBottom: 14, flexGrow: 0 },
+  tabsContent: { gap: 6 },
+  tab: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: C.steel2,
+    borderRadius: 18,
+    backgroundColor: C.hull2,
+  },
+  tabOn: { borderColor: C.amber, backgroundColor: 'rgba(255, 181, 71, 0.12)' },
+  tabOff: { opacity: 0.45 },
+  tabText: { ...display(13.6, 700), color: C.textDim },
+  tabTextOn: { color: C.amber2 },
+  list: { gap: 6, marginBottom: 14 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 7,
+    paddingRight: 10,
+    paddingBottom: 8,
+    paddingLeft: 7,
+    borderWidth: 1,
+    borderColor: C.steel,
+    borderRadius: 12,
+    backgroundColor: C.hull2,
+  },
+  rowPressed: { backgroundColor: C.hull3 },
+  rowLocked: { opacity: 0.6 },
+  energyIcon: { width: 34, height: 34 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, minWidth: 0, gap: 5 },
+  title: { fontSize: 13.8, fontWeight: '600', lineHeight: 17.2 },
+  track: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bar: { flex: 1 },
+  amount: { ...display(11.5, 600), color: C.textDim },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999 },
+  statusText: { fontSize: 11.5, fontWeight: '700' },
+});

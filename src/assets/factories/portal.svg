@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 176">
+  <!-- Portalul spre sectorul următor: un inel în picioare, cu vârtejul deschis în mijloc. -->
+  <defs>
+    <radialGradient id="swirl" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff"/><stop offset="0.25" stop-color="#b9f4ff"/><stop offset="0.6" stop-color="#6d7dff"/><stop offset="1" stop-color="#2b1a66"/></radialGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#8f7bff" stop-opacity="0.6"/><stop offset="1" stop-color="#8f7bff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9ecff"/><stop offset="0.45" stop-color="#8a93b8"/><stop offset="1" stop-color="#2c3150"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="160" rx="60" ry="13" fill="#110e18"/>
+  <ellipse cx="64" cy="156" rx="54" ry="10" fill="#28232f"/>
+  <circle cx="64" cy="82" r="62" fill="url(#aura)"/>
+  <path d="M26 156 L36 128 H46 L42 156 Z M102 156 L92 128 H82 L86 156 Z" fill="#3d4460"/>
+  <circle cx="64" cy="82" r="48" fill="url(#ring)"/>
+  <circle cx="64" cy="82" r="38" fill="url(#swirl)"/>
+  <g fill="none" stroke="#e7fbff" stroke-linecap="round" opacity="0.8">
+    <path d="M64 50 A32 32 0 0 1 96 82" stroke-width="2.4"/>
+    <path d="M64 114 A32 32 0 0 1 32 82" stroke-width="2.4"/>
+    <path d="M64 62 A20 20 0 0 1 84 82" stroke-width="1.6" opacity="0.7"/>
+    <path d="M64 102 A20 20 0 0 1 44 82" stroke-width="1.6" opacity="0.7"/>
+  </g>
+  <g fill="#9ff0ff"><circle cx="64" cy="32" r="3"/><circle cx="114" cy="82" r="3"/><circle cx="14" cy="82" r="3"/><circle cx="64" cy="132" r="3"/></g>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Ion Refinery: rezervoare și o coloană de rafinare cu bobine ionice. Lumina: cyan ionic. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#080d1b"/><stop offset="1" stop-color="#131a28"/></linearGradient>
+    <radialGradient id="glow" cx="0.52" cy="0.55" r="0.6"><stop offset="0" stop-color="#2fe0ff" stop-opacity="0.5"/><stop offset="1" stop-color="#2fe0ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f3644"/><stop offset="0.4" stop-color="#a7b2c4"/><stop offset="0.7" stop-color="#6c7789"/><stop offset="1" stop-color="#262c38"/></linearGradient>
+    <linearGradient id="column" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b3241"/><stop offset="0.5" stop-color="#8c98ad"/><stop offset="1" stop-color="#232937"/></linearGradient>
+    <linearGradient id="ion" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0aa5c8"/><stop offset="0.5" stop-color="#bff7ff"/><stop offset="1" stop-color="#0aa5c8"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="111" rx="60" ry="14" fill="#0f121c"/>
+  <ellipse cx="64" cy="107" rx="55" ry="11" fill="#222838"/>
+  <path d="M16 106 V60 C16 50 23 45 32 45 C41 45 48 50 48 60 V106 Z" fill="url(#tank)"/>
+  <path d="M86 106 V72 C86 64 92 60 99 60 C106 60 112 64 112 72 V106 Z" fill="url(#tank)"/>
+  <rect x="55" y="14" width="18" height="92" fill="url(#column)"/>
+  <rect x="52" y="10" width="24" height="7" rx="2" fill="#9ba7bb"/>
+  <rect x="63" y="2" width="2" height="9" fill="#9ba7bb"/>
+  <g fill="url(#ion)"><rect x="51" y="28" width="26" height="6" rx="3"/><rect x="51" y="48" width="26" height="6" rx="3"/><rect x="51" y="68" width="26" height="6" rx="3"/></g>
+  <g fill="#2fe0ff" opacity="0.35"><rect x="47" y="26" width="34" height="10" rx="5"/><rect x="47" y="46" width="34" height="10" rx="5"/><rect x="47" y="66" width="34" height="10" rx="5"/></g>
+  <g stroke="#6f7b8f" stroke-width="5" fill="none"><path d="M48 84 H55"/><path d="M73 90 H86"/><path d="M32 45 V38 H55"/></g>
+  <g fill="#2fe0ff"><rect x="26" y="66" width="12" height="5" rx="2"/><rect x="26" y="78" width="12" height="5" rx="2"/><rect x="94" y="80" width="10" height="4" rx="2"/></g>
+  <g fill="#e6f1ff" opacity="0.35"><rect x="22" y="52" width="3" height="50"/><rect x="91" y="68" width="2.5" height="36"/></g>
+  <circle cx="64" cy="94" r="5" fill="#0aa5c8"/><circle cx="64" cy="94" r="2.4" fill="#d8fbff"/>
+</svg>

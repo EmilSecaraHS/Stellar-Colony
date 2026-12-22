@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 176">
+  <!-- Quantum Matrix: un cub-rețea translucid care plutește deasupra unui piedestal, cu qubiți în jur. Lumina: verde cuantic. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06111a"/><stop offset="1" stop-color="#0d1d24"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.65"><stop offset="0" stop-color="#33f29a" stop-opacity="0.5"/><stop offset="1" stop-color="#33f29a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfffe1" stop-opacity="0.32"/><stop offset="1" stop-color="#33f29a" stop-opacity="0.08"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#33f29a" stop-opacity="0.7"/><stop offset="1" stop-color="#33f29a" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="160" rx="60" ry="13" fill="#08141a"/>
+  <ellipse cx="64" cy="156" rx="54" ry="10" fill="#15292f"/>
+  <path d="M40 156 L46 142 H82 L88 156 Z" fill="#203a40"/>
+  <ellipse cx="64" cy="142" rx="18" ry="4" fill="#33f29a" opacity="0.8"/>
+  <path d="M48 142 L56 96 H72 L80 142 Z" fill="url(#beam)"/>
+  <g stroke-linejoin="round">
+    <path d="M64 30 L98 48 L64 66 L30 48 Z" fill="url(#face)"/>
+    <path d="M30 48 L64 66 V106 L30 88 Z" fill="url(#face)"/>
+    <path d="M98 48 L64 66 V106 L98 88 Z" fill="#33f29a" fill-opacity="0.12"/>
+    <g fill="none" stroke="#33f29a" stroke-width="6" opacity="0.25"><path d="M64 30 L98 48 V88 L64 106 L30 88 V48 Z M30 48 L64 66 L98 48 M64 66 V106"/></g>
+    <g fill="none" stroke="#c9ffe6" stroke-width="1.8"><path d="M64 30 L98 48 V88 L64 106 L30 88 V48 Z M30 48 L64 66 L98 48 M64 66 V106"/></g>
+    <g fill="none" stroke="#33f29a" stroke-width="1" opacity="0.7"><path d="M47 39 L81 57 V97 M81 39 L47 57 V97 M30 68 L64 86 L98 68"/></g>
+  </g>
+  <path d="M64 58 L74 64 L64 70 L54 64 Z" fill="#eafff5"/>
+  <path d="M54 64 L64 70 V80 L54 74 Z" fill="#7bf7bd"/>
+  <path d="M74 64 L64 70 V80 L74 74 Z" fill="#33c07e"/>
+  <g>
+    <path d="M18 116 L24 113 L30 116 L24 119 Z" fill="#9dfccc"/><path d="M18 116 L24 119 V124 L18 121 Z" fill="#33c07e"/>
+    <path d="M100 22 L105 19.5 L110 22 L105 24.5 Z" fill="#9dfccc"/><path d="M100 22 L105 24.5 V29 L100 26.5 Z" fill="#33c07e"/>
+    <path d="M104 118 L108 116 L112 118 L108 120 Z" fill="#9dfccc"/>
+  </g>
+  <g fill="#33f29a" opacity="0.5"><circle cx="24" cy="132" r="5"/><circle cx="105" cy="38" r="4"/></g>
+</svg>

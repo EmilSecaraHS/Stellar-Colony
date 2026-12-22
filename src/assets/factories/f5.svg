@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 176">
+  <!-- Graviton Tower: turn subțire, cu inele care plutesc și roci ridicate de gravitație. Lumina: violet. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0a1f"/><stop offset="1" stop-color="#191432"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.65"><stop offset="0" stop-color="#9a6bff" stop-opacity="0.55"/><stop offset="1" stop-color="#9a6bff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="spire" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c2a4a"/><stop offset="0.45" stop-color="#b9b5e6"/><stop offset="1" stop-color="#25233d"/></linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a6bff" stop-opacity="0.25"/><stop offset="0.5" stop-color="#efe6ff"/><stop offset="1" stop-color="#9a6bff" stop-opacity="0.25"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="160" rx="60" ry="13" fill="#100d1f"/>
+  <ellipse cx="64" cy="156" rx="54" ry="10" fill="#241f3c"/>
+  <path d="M50 156 L56 138 H72 L78 156 Z" fill="#3a3560"/>
+  <path d="M58 140 L61 24 H67 L70 140 Z" fill="url(#spire)"/>
+  <path d="M61 24 L64 8 L67 24 Z" fill="#e4ddff"/>
+  <circle cx="64" cy="8" r="3" fill="#ffffff"/>
+  <circle cx="64" cy="8" r="9" fill="#9a6bff" opacity="0.35"/>
+  <g fill="none" stroke-linecap="round">
+    <ellipse cx="64" cy="112" rx="40" ry="9" stroke="#9a6bff" stroke-width="8" opacity="0.25"/>
+    <ellipse cx="64" cy="112" rx="40" ry="9" stroke="url(#ring)" stroke-width="3"/>
+    <ellipse cx="64" cy="78" rx="31" ry="7" stroke="#9a6bff" stroke-width="7" opacity="0.25"/>
+    <ellipse cx="64" cy="78" rx="31" ry="7" stroke="url(#ring)" stroke-width="2.6"/>
+    <ellipse cx="64" cy="48" rx="22" ry="5" stroke="#9a6bff" stroke-width="6" opacity="0.25"/>
+    <ellipse cx="64" cy="48" rx="22" ry="5" stroke="url(#ring)" stroke-width="2.2"/>
+  </g>
+  <rect x="58" y="104" width="12" height="7" fill="url(#spire)"/>
+  <rect x="58.6" y="71" width="10.8" height="6" fill="url(#spire)"/>
+  <rect x="59.4" y="42" width="9.2" height="5" fill="url(#spire)"/>
+  <g fill="#5a5085"><path d="M16 132 L22 126 L28 130 L25 137 L18 138 Z"/><path d="M100 96 L106 92 L111 97 L106 102 Z"/><path d="M20 62 L25 59 L28 64 L23 67 Z"/></g>
+  <g fill="#c7b8ff" opacity="0.7"><path d="M16 132 L22 126 L23 129 Z"/><path d="M100 96 L106 92 L106 95 Z"/></g>
+  <g fill="#9a6bff" opacity="0.5"><ellipse cx="22" cy="146" rx="6" ry="1.6"/><ellipse cx="106" cy="148" rx="5" ry="1.4"/></g>
+</svg>

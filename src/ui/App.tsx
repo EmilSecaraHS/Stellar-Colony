@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FACTORIES, type Owner } from '../data/balance';
+import { LEVELS } from '../data/config';
+import {
+  ANTENNA,
+  isAntennaAvailable,
+  isPortalOpen,
+  markSeen,
+  meteoriteCount,
+  sectorStage,
+  travel,
+  type GameState,
+} from '../game/engine';
+import type { LoadStatus } from '../game/session';
+import { deviceStorage } from '../platform/storage';
+import type { ViewSettings } from '../scene/ColonyScene';
+import { ColonyView, type MapControl } from './ColonyView';
+import { FactoryCard } from './FactoryCard';
+import { loreOf, nameOf } from './factories';
+import { AntennaCard, MeteoriteCard } from './GoalCards';
+import { Hud } from './Hud';
+import { CloseIcon, CompassIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
+import { InfoPanel } from './InfoPanel';
+import { meteoriteSpots } from './mapLayout';
+import { MissionsPanel } from './MissionsPanel';
+import { Appear } from './panels';
+import { countAffordablePerks, PerksPanel } from './PerksPanel';
+import type { Box } from './placement';
+import { loadPrefs, savePrefs } from './prefs';
+import { SectorMap } from './SectorMap';
+import { SettingsPanel } from './SettingsPanel';
+import { isUnit, meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from './targets';
+import { C, display } from './theme';
+import { Txt } from './Txt';
+import { useGame } from './useGame';
+import { Warp, WARP_MS } from './Warp';
+import { WelcomeDialog } from './WelcomeDialog';
+
+type Panel = 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
+
+interface OpenCard {
+  target: TargetId;
+  anchor: Box;
+  bounds: Box;
+}
+
+const NOTICES: Partial<Record<LoadStatus, string>> = {
+  outdated: 'The game has changed, so a new colony starts here. Your old save is kept as a backup.',
+  recovered: 'Your save could not be read. A copy is kept and a new game has started.',
+};
+
+interface Toast {
+  key: number;
+  title: string;
+  text: string;
+}
+
+const TOAST_MS = 5200;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul. */
+interface Seen {
+  unlocked: Set<Owner>;
+  sector: number;
+  antenna: boolean;
+  portal: boolean;
+}
+
+/** Următorul meteorit de cules: cel mai aproape de nucleu dintre cei rămași. */
+function nextMeteorite(state: GameState): TargetId | null {
+  const count = meteoriteSpots(state.sector, meteoriteCount(state)).length;
+  for (let i = 0; i < count; i++) if (!state.harvested.includes(i)) return meteoriteId(i);
+  return null;
+}
+
+/** Un buton rotund de pe hartă (rotire, camera înapoi la pornire). */
+function MapButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.mapButton, pressed && styles.mapButtonPressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Ecranul de încărcare, cât se citesc salvarea și preferințele. */
+function Loading() {
+  return (
+    <View style={[styles.app, styles.loading]}>
+      <Txt style={styles.loadingText}>Loading…</Txt>
+    </View>
+  );
+}
+
+export function App() {
+  const game = useGame();
+  const insets = useSafeAreaInsets();
+  const screen = useWindowDimensions();
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [card, setCard] = useState<OpenCard | null>(null);
+  const [hint, setHint] = useState(true);
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [warp, setWarp] = useState<'in' | 'out' | null>(null);
+  // Modul camerei vine din preferințele jucătorului; harta apare după ce se citesc.
+  const [view, setView] = useState<ViewSettings | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void loadPrefs(deviceStorage).then((prefs) => {
+      if (!cancelled) setView(prefs.view);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const changeView = useCallback((next: ViewSettings) => {
+    setView(next);
+    void savePrefs(deviceStorage, { view: next });
+  }, []);
+  const stageSize = useRef({ width: 1, height: 1 });
+  const mapRef = useRef<MapControl>(null);
+  const seen = useRef<Seen | null>(null);
+
+  const hideHint = useCallback(() => setHint(false), []);
+  const closeAll = useCallback(() => {
+    setPanel(null);
+    setCard(null);
+  }, []);
+  const closeCard = useCallback(() => setCard(null), []);
+  const openPanel = useCallback((next: Panel) => {
+    setCard(null);
+    setPanel(next);
+    setHint(false);
+  }, []);
+  const showToast = useCallback((title: string, text: string) => setToast({ key: Date.now(), title, text }), []);
+
+  /** Deschide cardul unei ținte, fixat unde e ea acum pe hartă. */
+  const openCard = useCallback((target: TargetId, rect: Box) => {
+    const { width, height } = stageSize.current;
+    setPanel(null);
+    setHint(false);
+    setCard({ target, anchor: rect, bounds: { left: 0, top: 0, width, height } });
+  }, []);
+
+  /**
+   * Trecerea prin portal: progresul se salvează întâi, apoi ecranul intră în lumina portalului,
+   * colonia trece în sectorul următor și lumina se stinge peste sectorul nou.
+   */
+  const act = game?.act;
+  const save = game?.save;
+  const warping = useRef(false);
+  const travelThroughPortal = useCallback(async () => {
+    if (!act || !save || warping.current) return;
+    warping.current = true;
+    setCard(null);
+    setPanel(null);
+    await save();
+    setWarp('in');
+    await Promise.all([mapRef.current?.enterPortal(), wait(WARP_MS)]);
+    act(travel);
+    // Sectorul nou începe cu privirea de la pornire, peste toată colonia.
+    mapRef.current?.resetCamera();
+    setWarp('out');
+    await wait(WARP_MS);
+    setWarp(null);
+    warping.current = false;
+  }, [act, save]);
+
+  /** O atingere pe hartă: portalul duce mai departe; o unitate sau un meteorit își deschide cardul (a doua atingere îl închide). */
+  const selectTarget = useCallback(
+    (target: TargetId, rect: Box) => {
+      if (target === PORTAL_ID) {
+        void travelThroughPortal();
+        return;
+      }
+      if (card?.target === target) setCard(null);
+      else openCard(target, rect);
+    },
+    [card, openCard, travelThroughPortal],
+  );
+
+  /** Din recomandări, din Info sau din HUD: camera aduce ținta în față, apoi se deschide cardul ei. */
+  const focusAndOpen = useCallback(
+    async (target: TargetId) => {
+      setPanel(null);
+      setCard(null);
+      setHint(false);
+      const rect = await mapRef.current?.focus(target);
+      if (rect && target !== PORTAL_ID) openCard(target, rect);
+    },
+    [openCard],
+  );
+
+  const state = game?.state;
+
+  // În dezvoltare, jocul se poate pregăti din consolă pentru verificări (de exemplu un sector aproape terminat).
+  useEffect(() => {
+    if (__DEV__ && game) (globalThis as unknown as { colonyGame?: Pick<typeof game, 'act' | 'getState'> }).colonyGame = { act: game.act, getState: game.getState };
+  }, [game?.act, game?.getState]);
+
+  /** Butonul sectorului din HUD duce la pasul următor: Antena, un meteorit sau portalul. */
+  const showObjective = useCallback(() => {
+    if (!state) return;
+    const stage = sectorStage(state);
+    if (stage === 'build' && isAntennaAvailable(state)) void focusAndOpen(ANTENNA);
+    else if (stage === 'meteorites') {
+      const next = nextMeteorite(state);
+      if (next) void focusAndOpen(next);
+    } else if (stage === 'portal') void focusAndOpen(PORTAL_ID);
+    else openPanel('sectors');
+  }, [state, focusAndOpen, openPanel]);
+
+  // Povestea urcă odată cu cifrele: o fabrică nouă își spune povestea, Antena anunță meteoriții,
+  // portalul se arată când se deschide, iar un sector nou își anunță bonusul.
+  useEffect(() => {
+    if (!state) return;
+    const unlocked = new Set(FACTORIES.filter((f) => state.levels[f.id] > 0).map((f) => f.id));
+    const portal = isPortalOpen(state);
+    const before = seen.current;
+    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal };
+    if (!before) return;
+    const fresh = [...unlocked].find((id) => !before.unlocked.has(id));
+    if (fresh) showToast(nameOf(fresh), loreOf(fresh));
+    if (state.antenna && !before.antenna && state.sector === before.sector) {
+      showToast(`${nameOf(ANTENNA)} online`, `${meteoriteCount(state)} meteorites fell around the colony. Harvest them all to open the portal.`);
+    }
+    if (portal && !before.portal) {
+      showToast('Portal open', `Tap the portal to travel to ${LEVELS[state.sector + 1].name}.`);
+      void mapRef.current?.focus(PORTAL_ID);
+    }
+    if (state.sector > before.sector) {
+      showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `Every building now makes ×${2 ** state.sector}.`);
+    }
+  }, [state, showToast]);
+
+  // Un meteorit cules dispare de pe hartă, deci și cardul lui.
+  const cardIndex = card ? meteoriteIndex(card.target) : null;
+  const harvestedCard = cardIndex !== null && state?.harvested.includes(cardIndex);
+  useEffect(() => {
+    if (harvestedCard) setCard(null);
+  }, [harvestedCard]);
+
+  // Punctul roșu al unei unități noi dispare după prima ei deschidere: când i se închide cardul.
+  const shownCard = useRef<TargetId | null>(null);
+  const latest = game?.getState;
+  useEffect(() => {
+    const previous = shownCard.current;
+    shownCard.current = card?.target ?? null;
+    if (previous && previous !== card?.target && isUnit(previous) && latest?.().unseen.includes(previous)) {
+      act?.((current) => markSeen(current, previous));
+    }
+  }, [card?.target, act, latest]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Cardul se închide când se schimbă mărimea ecranului, fiindcă ținta nu mai e unde era.
+  useEffect(() => setCard(null), [screen.width, screen.height]);
+
+  if (!game || !state || !view) return <Loading />;
+
+  const notSaving = game.status === 'readonly' || game.saveFailed;
+  const notice = noticeClosed ? undefined : NOTICES[game.status];
+  const affordablePerks = countAffordablePerks(state);
+  const cardProps = card && { state, anchor: card.anchor, bounds: card.bounds, onAct: game.act, onClose: closeCard };
+  const openIndex = card ? meteoriteIndex(card.target) : null;
+
+  return (
+    <View style={styles.app}>
+      {/* O atingere în afara cardului (în HUD sau în bara de jos) îl închide; harta își tratează singură atingerile. */}
+      <View onTouchStart={closeCard}>
+        <Hud
+          state={state}
+          onInfo={() => openPanel('info')}
+          onMissions={() => openPanel('missions')}
+          onSettings={() => openPanel('settings')}
+          onSectors={() => openPanel('sectors')}
+          onObjective={showObjective}
+          onRecommendation={focusAndOpen}
+        />
+      </View>
+
+      <View
+        style={styles.stage}
+        onLayout={(e: LayoutChangeEvent) => {
+          stageSize.current = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height };
+        }}
+      >
+        <ColonyView
+          state={state}
+          selected={card?.target ?? null}
+          view={view}
+          onSelect={selectTarget}
+          onTapEmpty={closeAll}
+          onPan={hideHint}
+          onTasks={game.onTasks}
+          getState={game.getState}
+          controlRef={mapRef}
+        />
+
+        {notSaving && (
+          <View style={[styles.banner, styles.bannerWarn]} accessibilityRole="alert">
+            <Txt style={styles.bannerText}>Progress is not being saved right now.</Txt>
+          </View>
+        )}
+        {!notSaving && notice && (
+          <View style={styles.banner} accessibilityLiveRegion="polite">
+            <Txt style={styles.bannerText}>{notice}</Txt>
+            <Pressable onPress={() => setNoticeClosed(true)} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.bannerClose}>
+              <CloseIcon size={16} color={C.text} />
+            </Pressable>
+          </View>
+        )}
+
+        {toast && (
+          <Appear key={toast.key} rise={6} style={styles.toast}>
+            <View pointerEvents="none" accessibilityLiveRegion="polite">
+              <Txt style={styles.toastTitle}>{toast.title}</Txt>
+              <Txt style={styles.toastText}>{toast.text}</Txt>
+            </View>
+          </Appear>
+        )}
+
+        {/* Rotirea asteroidului, cu pași de 45°, și readucerea camerei la privirea de la pornire. */}
+        <View style={styles.mapControls}>
+          <MapButton label="Rotate left" onPress={() => mapRef.current?.rotate(45)}>
+            <RotateLeftIcon size={20} color={C.text} />
+          </MapButton>
+          <MapButton label="Rotate right" onPress={() => mapRef.current?.rotate(-45)}>
+            <RotateRightIcon size={20} color={C.text} />
+          </MapButton>
+          <MapButton label="Reset camera" onPress={() => mapRef.current?.resetCamera()}>
+            <CompassIcon size={20} color={C.text} />
+          </MapButton>
+        </View>
+
+        {hint && (
+          <View style={styles.hint} pointerEvents="none">
+            <Txt style={styles.hintText}>{view.mode === 'free' ? 'Two fingers: rotate · tilt · zoom' : 'Drag to move · twist or pinch to rotate and zoom'}</Txt>
+          </View>
+        )}
+
+        <View style={styles.cardLayer} pointerEvents="box-none">
+          {card && cardProps && card.target === ANTENNA && <AntennaCard key={card.target} {...cardProps} />}
+          {card && cardProps && isUnit(card.target) && card.target !== ANTENNA && <FactoryCard key={card.target} owner={card.target} {...cardProps} />}
+          {card && cardProps && openIndex !== null && <MeteoriteCard key={card.target} index={openIndex} {...cardProps} />}
+        </View>
+      </View>
+
+      <View style={[styles.dock, { paddingBottom: insets.bottom + 8 }]} onTouchStart={closeCard} accessibilityLabel="Game menu">
+        <Pressable onPress={() => openPanel('sectors')} accessibilityRole="button" style={({ pressed }) => [styles.dockButton, pressed && styles.dockPressed]}>
+          <SectorsIcon size={22} color={C.textDim} />
+          <Txt style={styles.dockText}>Sectors</Txt>
+        </Pressable>
+        <Pressable
+          onPress={() => openPanel('perks')}
+          accessibilityRole="button"
+          accessibilityLabel={affordablePerks > 0 ? `Perks, ${affordablePerks} affordable` : 'Perks'}
+          style={({ pressed }) => [styles.dockButton, styles.dockPerks, pressed && styles.dockPerksPressed]}
+        >
+          <PerksIcon size={22} color="#ffffff" />
+          <Txt style={styles.dockText}>Perks</Txt>
+          {affordablePerks > 0 && (
+            <View style={styles.count}>
+              <Txt style={styles.countText}>{affordablePerks}</Txt>
+            </View>
+          )}
+        </Pressable>
+      </View>
+
+      {panel === 'perks' && <PerksPanel state={state} onAct={game.act} onClose={closeAll} />}
+      {panel === 'info' && <InfoPanel state={state} onPick={focusAndOpen} onClose={closeAll} />}
+      {panel === 'missions' && (
+        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onClose={closeAll} />
+      )}
+      {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll} />}
+      {panel === 'sectors' && <SectorMap state={state} onShowPortal={() => void focusAndOpen(PORTAL_ID)} onClose={closeAll} />}
+
+      {warp && <Warp phase={warp} />}
+
+      {game.away && <WelcomeDialog report={game.away} onClose={game.dismissAway} />}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  app: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden', backgroundColor: C.space },
+  loading: { alignItems: 'center', justifyContent: 'center' },
+  loadingText: { ...display(16, 600), color: C.textDim },
+  stage: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: C.space },
+  banner: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    zIndex: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: C.steel2,
+    borderRadius: 12,
+    backgroundColor: C.hull2,
+  },
+  bannerWarn: { borderColor: C.danger, backgroundColor: '#3a1620' },
+  bannerText: { flex: 1, fontSize: 13.6, lineHeight: 18.4 },
+  bannerClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.steel2, borderRadius: 16 },
+  toast: {
+    position: 'absolute',
+    top: 10,
+    left: 12,
+    right: 12,
+    zIndex: 4,
+    gap: 3,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 181, 71, 0.45)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(12, 18, 34, 0.96)',
+    boxShadow: '0 10px 24px rgba(0, 0, 0, 0.45)',
+  },
+  toastTitle: { ...display(16, 700), color: C.amber2 },
+  toastText: { fontSize: 13.6, lineHeight: 18.4, color: C.textDim },
+  mapControls: { position: 'absolute', right: 10, bottom: 12, zIndex: 2, gap: 6 },
+  mapButton: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: C.steel2,
+    borderRadius: 21,
+    backgroundColor: 'rgba(12, 18, 34, 0.88)',
+  },
+  mapButtonPressed: { backgroundColor: C.hull3 },
+  // Indiciul stă în stânga, lângă butoanele hărții, și se rupe pe rânduri dacă nu încape.
+  hint: {
+    position: 'absolute',
+    left: 12,
+    right: 64,
+    bottom: 14,
+    zIndex: 2,
+    alignItems: 'flex-start',
+  },
+  hintText: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: C.steel,
+    borderRadius: 16,
+    backgroundColor: 'rgba(12, 18, 34, 0.92)',
+    fontSize: 13.6,
+    lineHeight: 17.7,
+    color: C.textDim,
+  },
+  cardLayer: { ...StyleSheet.absoluteFill, zIndex: 5 },
+  dock: {
+    zIndex: 3,
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 8,
+    paddingHorizontal: 12,
+    borderTopWidth: 1,
+    borderTopColor: C.steel,
+    backgroundColor: C.hull,
+  },
+  dockButton: {
+    flex: 1,
+    minHeight: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderColor: C.steel2,
+    borderRadius: 12,
+    backgroundColor: C.hull2,
+  },
+  dockPressed: { backgroundColor: C.hull3 },
+  dockPerks: { borderColor: C.ion2, backgroundColor: C.ion },
+  dockPerksPressed: { backgroundColor: C.ion3 },
+  dockText: { ...display(13.1, 600) },
+  count: {
+    position: 'absolute',
+    top: -7,
+    right: -5,
+    minWidth: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    backgroundColor: C.amber,
+  },
+  countText: { fontSize: 12, fontWeight: '700', color: '#1a1206' },
+});

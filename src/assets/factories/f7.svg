@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 176">
+  <!-- Stellar Heart: o stea mică, ținută într-o cușcă de inele pe un pilon subțire. Lumina: alb-auriu stelar. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120c16"/><stop offset="1" stop-color="#22161a"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.38" r="0.7"><stop offset="0" stop-color="#ffd27a" stop-opacity="0.75"/><stop offset="0.5" stop-color="#ffb547" stop-opacity="0.28"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+    <radialGradient id="star" cx="0.45" cy="0.42" r="0.6"><stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="#fff0b3"/><stop offset="0.8" stop-color="#ffc15a"/><stop offset="1" stop-color="#ff8f2a"/></radialGradient>
+    <radialGradient id="corona" cx="0.5" cy="0.5" r="0.5"><stop offset="0.55" stop-color="#ffe7a0" stop-opacity="0.6"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pylon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a2e2c"/><stop offset="0.5" stop-color="#d9c7a8"/><stop offset="1" stop-color="#352a28"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="160" rx="60" ry="13" fill="#1a1114"/>
+  <ellipse cx="64" cy="156" rx="54" ry="10" fill="#33242a"/>
+  <ellipse cx="64" cy="156" rx="30" ry="5" fill="#ffb547" opacity="0.35"/>
+  <path d="M58 156 L61 104 H67 L70 156 Z" fill="url(#pylon)"/>
+  <path d="M50 156 L56 146 H72 L78 156 Z" fill="#4a3a38"/>
+  <g stroke="#fff3c9" stroke-width="1.4" stroke-linecap="round" opacity="0.75"><path d="M64 14 V24 M64 108 V116 M18 64 H28 M100 64 H110 M31 31 L38 38 M97 31 L90 38 M31 97 L38 90 M97 97 L90 90"/></g>
+  <circle cx="64" cy="64" r="44" fill="url(#corona)"/>
+  <circle cx="64" cy="64" r="26" fill="url(#star)"/>
+  <g fill="none" stroke-linecap="round">
+    <ellipse cx="64" cy="64" rx="36" ry="12" stroke="#5a463f" stroke-width="4"/>
+    <ellipse cx="64" cy="64" rx="36" ry="12" stroke="#f4e2c0" stroke-width="1.4"/>
+    <ellipse cx="64" cy="64" rx="12" ry="36" stroke="#5a463f" stroke-width="4" transform="rotate(28 64 64)"/>
+    <ellipse cx="64" cy="64" rx="12" ry="36" stroke="#f4e2c0" stroke-width="1.4" transform="rotate(28 64 64)"/>
+  </g>
+  <path d="M28 64 A36 12 0 0 0 100 64" fill="none" stroke="#fff6dc" stroke-width="2.2" opacity="0.9"/>
+  <circle cx="56" cy="56" r="6" fill="#ffffff" opacity="0.7"/>
+</svg>

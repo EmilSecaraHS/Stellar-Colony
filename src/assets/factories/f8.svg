@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 176">
+  <!-- Singularity Gate: un inel-poartă luminos, cu un vârtej întunecat în mijloc, care plutește deasupra solului. Lumina: albastru eteric. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060a1c"/><stop offset="1" stop-color="#0f1430"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.44" r="0.7"><stop offset="0" stop-color="#7fb2ff" stop-opacity="0.6"/><stop offset="1" stop-color="#7fb2ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hole" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000005"/><stop offset="0.55" stop-color="#0b1236"/><stop offset="0.85" stop-color="#3756b8"/><stop offset="1" stop-color="#b9d3ff"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#a9c8ff"/><stop offset="1" stop-color="#5c7dff"/></linearGradient>
+  </defs>
+  <ellipse cx="64" cy="160" rx="60" ry="13" fill="#0a0d20"/>
+  <ellipse cx="64" cy="156" rx="54" ry="10" fill="#1a2144"/>
+  <ellipse cx="64" cy="156" rx="34" ry="5" fill="#7fb2ff" opacity="0.4"/>
+  <g stroke="#3b4a86" stroke-width="3" stroke-linecap="round"><path d="M40 154 L46 128"/><path d="M88 154 L82 128"/></g>
+  <ellipse cx="64" cy="70" rx="44" ry="56" fill="url(#hole)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M38 52 C50 34 84 36 90 58 C96 80 70 98 52 86" stroke="#8fb5ff" stroke-width="2" opacity="0.7"/>
+    <path d="M46 66 C52 54 74 54 78 68 C82 82 64 90 56 80" stroke="#c9dcff" stroke-width="1.6" opacity="0.6"/>
+    <path d="M30 80 C40 104 86 108 98 82" stroke="#5c7dff" stroke-width="2.4" opacity="0.5"/>
+  </g>
+  <ellipse cx="64" cy="70" rx="58" ry="10" fill="none" stroke="#dce8ff" stroke-width="2" opacity="0.55" transform="rotate(-14 64 70)"/>
+  <ellipse cx="64" cy="70" rx="44" ry="56" fill="none" stroke="#7fb2ff" stroke-width="10" opacity="0.28"/>
+  <ellipse cx="64" cy="70" rx="44" ry="56" fill="none" stroke="url(#rim)" stroke-width="3.4"/>
+  <circle cx="64" cy="70" r="3" fill="#ffffff"/>
+  <g fill="#cfe0ff"><circle cx="22" cy="40" r="1.4"/><circle cx="108" cy="96" r="1.2"/><circle cx="104" cy="30" r="1"/><circle cx="18" cy="104" r="1"/></g>
+</svg>
