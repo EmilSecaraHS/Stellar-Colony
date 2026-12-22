@@ -23,11 +23,12 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
-## Navigation & Routing
+## This project
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Stellar Colony is a single-screen game: no Expo Router. The entry is `App.tsx` → `src/ui/App.tsx`.
+- Game logic in `src/game/`, `src/data/` and the logic files in `src/ui/` (`format`, `mapLayout`, `placement`, `targets`, `prefs`) are shared with the web copy in `D:/Games/padure-idle` and must stay identical; their tests run with `npm test` (Vitest) and `npm run simulate`.
+- The 3D scene (`src/scene/`) runs on expo-gl + Three.js; large textures are generated in JS in background jobs (`src/scene/jobs.ts`).
+- Code comments and docs are in Romanian; all game text is in English.
 
 ## Building with EAS
 
