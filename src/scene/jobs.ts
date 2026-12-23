@@ -31,6 +31,11 @@ export class JobQueue {
     this.entries.splice(at, 0, entry);
   }
 
+  /** Renunță la lucrările care nu mai folosesc nimănui (de exemplu ale unui sector părăsit). */
+  drop(unwanted: (key: string) => boolean) {
+    for (let i = this.entries.length - 1; i >= 0; i--) if (unwanted(this.entries[i].key)) this.entries.splice(i, 1);
+  }
+
   has(key: string) {
     return this.entries.some((entry) => entry.key === key);
   }

@@ -7,10 +7,11 @@
 // calculate pe loc (`groundPreview`, `plotPreview`).
 import { Platform } from 'react-native';
 import { RepeatWrapping, type Texture } from 'three';
-import { makeDecor, WORLD } from '../ui/mapLayout';
+import { COLONY, makeDecor, WORLD } from '../ui/mapLayout';
 import { MAP_ORIGIN } from './asteroid';
 import { finish, type Job } from './jobs';
 import { clamp01, gradientLut, Linear, lutIndex, makeTexture, parseColor, perimeterAt, Radial, Raster, roundRectDistance, Solid, type Premul, type Stop } from './raster';
+import { lookOf } from './sectors';
 
 /** Cât acoperă textura solului în jurul mijlocului coloniei, în pixeli de hartă (în fiecare direcție). */
 export const GROUND_SPAN_PX = 1600;
@@ -42,23 +43,44 @@ function seeded(seed: number) {
 
 const stops = (...pairs: [number, string][]): Stop[] => pairs.map(([offset, color]) => ({ offset, color }));
 
-/** Culoarea rocii în fiecare sector: același asteroid-colonie, alt colț al spațiului (deschis, închis, praf). */
-export const ROCK: readonly [string, string, string][] = [
-  ['#3a3449', '#1c1925', '#6f6684'],
-  ['#2c3d4f', '#121b26', '#7d98b5'],
-  ['#3b3d47', '#18191f', '#8a8d9c'],
-  ['#4a2c33', '#1c1115', '#a06b72'],
-  ['#454028', '#1b1911', '#a39a6a'],
-];
-
 // ---------- solul ----------
+
+/**
+ * Traseele crăpăturilor (sau ale filoanelor) din solul unui sector: linii frânte, ca șiruri x, y între 0 și 1 pe
+ * textură. Ocolesc colonia, ca parcelele și conductele să rămână ușor de citit.
+ */
+function veinPaths(sector: number, count: number): number[][] {
+  const rand = seeded(503 + sector);
+  const span = 2 * GROUND_SPAN_PX;
+  const margin = 70;
+  const inColony = (x: number, y: number) => x > COLONY.x - margin && x < COLONY.x + COLONY.width + margin && y > COLONY.y - margin && y < COLONY.y + COLONY.height + margin;
+  const paths: number[][] = [];
+  const walk = (x: number, y: number, heading: number, steps: number, branches: boolean) => {
+    const path: number[] = [];
+    for (let i = 0; i < steps && !inColony(x, y); i++) {
+      path.push((x - MAP_ORIGIN[0]) / span + 0.5, (y - MAP_ORIGIN[1]) / span + 0.5);
+      heading += (rand() - 0.5) * 1.3;
+      const step = 26 + rand() * 34;
+      x += Math.cos(heading) * step;
+      y += Math.sin(heading) * step;
+      if (branches && rand() < 0.16) walk(x, y, heading + (rand() < 0.5 ? 1 : -1) * (0.7 + rand() * 0.5), 3 + Math.floor(rand() * 5), false);
+    }
+    if (path.length >= 6) paths.push(path);
+  };
+  for (let i = 0; i < count; i++) {
+    const angle = rand() * Math.PI * 2;
+    const distance = 260 + rand() * 1200;
+    walk(MAP_ORIGIN[0] + Math.cos(angle) * distance, MAP_ORIGIN[1] + Math.sin(angle) * distance, rand() * Math.PI * 2, 9 + Math.floor(rand() * 10), true);
+  }
+  return paths;
+}
 
 /**
  * Culoarea de bază a solului și petele mari de praf, desenate la rezoluția `small` pentru o textură de `size`.
  * Întoarce și generatorul de numere, ca restul solului să continue același șir. Ca lucrare, cedează între pete.
  */
 function* smoothGroundJob(sector: number, size: number, small: number): Job<{ smooth: Raster; rand: () => number; dust: string }> {
-  const [light, dark, dust] = ROCK[sector % ROCK.length];
+  const { light, dark, dust, stains, veins } = lookOf(sector).ground;
   const rand = seeded(41 + sector);
   const k = small / size;
   const smooth = new Raster(small, small);
@@ -71,6 +93,28 @@ function* smoothGroundJob(sector: number, size: number, small: number): Job<{ sm
     const paint = new Radial(x * k, y * k, 0, x * k, y * k, r * k, lightPatch ? stops([0, `${dust}2e`], [1, `${dust}00`]) : stops([0, 'rgba(4,3,8,0.32)'], [1, 'rgba(4,3,8,0)']));
     smooth.fillRect((x - r) * k, (y - r) * k, 2 * r * k, 2 * r * k, paint);
     if (i % 10 === 9) yield;
+  }
+  // Ce e propriu sectorului (chiciura, rugina, lumina crăpăturilor), din alt șir de numere.
+  const own = seeded(977 + sector);
+  const blot = (x: number, y: number, r: number, color: string, alpha: string) =>
+    smooth.fillRect((x - r) * k, (y - r) * k, 2 * r * k, 2 * r * k, new Radial(x * k, y * k, 0, x * k, y * k, r * k, stops([0, `${color}${alpha}`], [1, `${color}00`])));
+  if (stains) {
+    for (let i = 0; i < stains.count; i++) {
+      // Fiecare pată e un grup de câteva cercuri, ca marginea ei să nu fie rotundă.
+      const x = own() * size;
+      const y = own() * size;
+      const r = size * (0.012 + own() * 0.035);
+      for (let part = 0; part < 4; part++) blot(x + (own() - 0.5) * 2.4 * r, y + (own() - 0.5) * 2.4 * r, r * (0.5 + own() * 0.8), stains.color, '3a');
+      if (i % 10 === 9) yield;
+    }
+  }
+  if (veins) {
+    const paths = veinPaths(sector, veins.count);
+    for (let i = 0; i < paths.length; i++) {
+      const path = paths[i];
+      for (let p = 0; p < path.length; p += 2) blot(path[p] * size, path[p + 1] * size, size * 0.013, veins.glow, '38');
+      if (i % 8 === 7) yield;
+    }
   }
   return { smooth, rand, dust };
 }
@@ -133,9 +177,12 @@ export function* groundJob(sector: number, size = GROUND_TEXTURE_SIZE): Job<Text
 
   // Craterele: din decorul hărții, plus altele în tot solul din jur.
   const raster = Raster.opaque(size, size, bytes);
-  const rim = new Solid('rgba(200,214,245,0.32)');
+  const { rim: rimColor, craterFill, veins } = lookOf(sector).ground;
+  const rim = new Solid(rimColor);
   const shade = new Solid('rgba(0,0,0,0.35)');
-  const bowlStops = stops([0, 'rgba(6,5,10,0.85)'], [0.75, 'rgba(14,12,20,0.55)'], [1, 'rgba(14,12,20,0)']);
+  const bowlStops = craterFill
+    ? stops([0, `${craterFill}c8`], [0.5, `${craterFill}78`], [0.8, 'rgba(14,12,20,0.5)'], [1, 'rgba(14,12,20,0)'])
+    : stops([0, 'rgba(6,5,10,0.85)'], [0.75, 'rgba(14,12,20,0.55)'], [1, 'rgba(14,12,20,0)']);
   const crater = (x: number, y: number, r: number) => {
     raster.fillCircle(x, y, r, new Radial(x + r * 0.15, y + r * 0.15, r * 0.1, x, y, r, bowlStops));
     // Marginea dinspre soare e luminată.
@@ -156,6 +203,18 @@ export function* groundJob(sector: number, size = GROUND_TEXTURE_SIZE): Job<Text
     if (inside && rand() < 0.7) continue;
     crater(x, y, (4 + rand() ** 2 * 40) * (size / 2048));
     if (i % 20 === 0) yield;
+  }
+
+  // Crăpăturile aprinse sau filoanele de aur: linia, apoi miezul mai subțire și mai luminos.
+  if (veins) {
+    const line = new Solid(veins.line);
+    const core = new Solid(veins.core);
+    for (const path of veinPaths(sector, veins.count)) {
+      const scaled = path.map((v) => v * size);
+      raster.strokePolyline(scaled, Math.max(size / 460, 1.6), line);
+      raster.strokePolyline(scaled, Math.max(size / 1300, 0.8), core);
+      yield;
+    }
   }
 
   // Pietriș mărunt.
@@ -400,36 +459,3 @@ export const swirlTexture = once((): Texture => {
 });
 
 // ---------- cerul ----------
-
-/**
- * Un nor de nebuloasă, moale, din mai multe pete adunate (compunere aditivă). E un sprite îndepărtat și
- * estompat, deci 128 de pixeli ajung (pe web era 512).
- */
-export function nebulaTexture(colors: readonly string[], seed: number): Texture {
-  const size = 128;
-  const raster = new Raster(size, size);
-  const rand = seeded(seed);
-  for (let i = 0; i < 26; i++) {
-    const x = size * (0.2 + rand() * 0.6);
-    const y = size * (0.25 + rand() * 0.5);
-    const r = size * (0.08 + rand() * 0.22);
-    const color = colors[i % colors.length];
-    raster.fillCircle(x, y, r, new Radial(x, y, 0, x, y, r, stops([0, `${color}30`], [1, `${color}00`])), 'lighter');
-  }
-  return raster.toTexture();
-}
-
-/** O planetă îndepărtată, cu benzi de nori (256 × 128: e mică pe cer). */
-export function planetTexture(): Texture {
-  const raster = new Raster(256, 128);
-  raster.fillRect(0, 0, 256, 128, new Linear(0, 0, 0, 128, stops([0, '#3a5c9a'], [0.5, '#6b8fd6'], [1, '#2a3f6e'])));
-  const rand = seeded(19);
-  const bright = new Solid('rgba(210,225,255,0.18)');
-  const deep = new Solid('rgba(20,30,60,0.22)');
-  for (let i = 0; i < 26; i++) {
-    const y = rand() * 128;
-    const paint = rand() < 0.5 ? bright : deep;
-    raster.fillRect(0, y, 256, (3 + rand() * 12) / 2, paint);
-  }
-  return raster.toTexture();
-}

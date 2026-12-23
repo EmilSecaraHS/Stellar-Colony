@@ -1,0 +1,188 @@
+// Agenții de pe hartă: câte un roboțel lângă fiecare clădire care are agent. Se plimbă în fața ei cât lucrează,
+// sare când cumpără un nivel și stă pe loc, cu ochii stinși, când e oprit. Toți se desenează din trei bucăți
+// (instancing): corpul, luminile și echipamentul, care se schimbă la fiecare sector.
+import {
+  Color,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+  type Mesh,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { OWNERS, type GameState } from '../game/engine';
+import { LIGHT } from '../ui/factories';
+import type { Point } from '../ui/mapLayout';
+import type { Owner } from '../data/balance';
+import { agentGearOf, type AgentGear } from './sectors';
+import { around, ball, box, cone, dome, hoop, solid, strut, tube, turned } from './parts';
+import { placeOnSurface } from './world';
+
+/** Mai mari decât ar cere scara clădirilor, ca să se vadă și de sus. */
+const SIZE = 1.35;
+const HOP_SECONDS = 0.45;
+/** Cât se plimbă agentul la stânga și la dreapta (unități de scenă) și cât de departe în fața clădirii ajunge. */
+const REACH = 0.4;
+const FRONT = 0.74;
+const EDGE = 0.44;
+
+/** Lipește piese făcute cu ajutoarele din parts.ts într-o singură formă (materialul lor nu contează aici). */
+function merged(...meshes: Mesh[]): BufferGeometry {
+  return mergeGeometries(
+    meshes.map((mesh) => {
+      mesh.updateMatrix();
+      const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      return geometry.applyMatrix4(mesh.matrix);
+    }),
+  );
+}
+
+const M = solid('#ffffff');
+
+/** Dă o culoare tuturor vârfurilor unei forme. */
+function painted(geometry: BufferGeometry, color: string): BufferGeometry {
+  const { r, g, b } = new Color(color);
+  const count = geometry.getAttribute('position').count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+  return geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+}
+
+/** Corpul: un trunchi rotunjit care plutește, un cap mare (fața trebuie să se vadă de sus) și două mâini. */
+const bodyShape = () => {
+  const shell = merged(
+    tube(M, 0.085, 0.045, 0.1, 0, 0.03, 0, 8),
+    dome(M, 0.085, 0, 0.13),
+    box(M, 0.25, 0.165, 0.18, 0, 0.19),
+    ball(M, 0.032, -0.115, 0.12, 0.03, 0),
+    ball(M, 0.032, 0.115, 0.12, 0.03, 0),
+  );
+  // Viziera din spatele ochilor e închisă la culoare, oricare ar fi culoarea corpului.
+  return mergeGeometries([painted(shell, '#ffffff'), painted(merged(box(M, 0.205, 0.115, 0.02, 0, 0.215, 0.087)), '#1b2236')]);
+};
+
+/** Luminile: ochii, becul de pe piept și jetul de dedesubt. */
+const lightShape = () => merged(box(M, 0.06, 0.075, 0.02, -0.05, 0.235, 0.094), box(M, 0.06, 0.075, 0.02, 0.05, 0.235, 0.094), ball(M, 0.02, 0, 0.12, 0.08, 0), hoop(M, 0.04, 0.012, 0, 0.022, 0, 8));
+
+/** Ce poartă agentul pe cap și în spate, după sector. */
+const GEAR: Record<AgentGear['shape'], () => BufferGeometry> = {
+  // Casca de șantier.
+  helmet: () => merged(dome(M, 0.115, 0, 0.35, -0.01), box(M, 0.17, 0.016, 0.06, 0, 0.35, 0.11), box(M, 0.032, 0.03, 0.17, 0, 0.44, -0.01)),
+  // Căciula cu moț și apărătorile de urechi.
+  hood: () => merged(tube(M, 0.095, 0.125, 0.06, 0, 0.345, -0.01, 8), dome(M, 0.09, 0, 0.4, -0.01), ball(M, 0.036, 0, 0.5, -0.01, 0), ball(M, 0.05, -0.14, 0.275, 0, 0), ball(M, 0.05, 0.14, 0.275, 0, 0)),
+  // Roata dințată și cheia din spate.
+  cog: () => merged(turned(hoop(M, 0.085, 0.022, 0, 0.385, 0, 8), Math.PI / 2, 0.3), ...around(6, 0.115).map(({ angle, x, z }) => turned(box(M, 0.04, 0.04, 0.035, x, 0.365, z), 0, angle)), strut(M, 0.014, [-0.12, 0.08, -0.1], [0.12, 0.34, -0.1])),
+  // Coarnele de obsidian.
+  horns: () => merged(strut(M, 0.034, [-0.09, 0.34, 0], [-0.17, 0.45, 0], 0.022), strut(M, 0.022, [-0.17, 0.445, 0], [-0.12, 0.55, 0], 0.003), strut(M, 0.034, [0.09, 0.34, 0], [0.17, 0.45, 0], 0.022), strut(M, 0.022, [0.17, 0.445, 0], [0.12, 0.55, 0], 0.003), cone(M, 0.035, 0.09, 0, 0.35, 0, 5)),
+  // Cununa și aripioarele.
+  crown: () => merged(hoop(M, 0.085, 0.016, 0, 0.365, 0, 10), ...around(5, 0.085).map(({ x, z }) => cone(M, 0.022, 0.085, x, 0.365, z, 4)), strut(M, 0.03, [-0.06, 0.16, -0.08], [-0.2, 0.3, -0.12], 0.004, 4), strut(M, 0.03, [0.06, 0.16, -0.08], [0.2, 0.3, -0.12], 0.004, 4)),
+};
+
+interface Member {
+  owner: Owner;
+  /** Locul clădirii: baza, cu fața spre camera de la pornire. */
+  base: Matrix4;
+  hired: boolean;
+  working: boolean;
+  hop: number;
+  /** Locul din plimbare unde a rămas (radiani), ca oprirea și pornirea să nu sară. */
+  walk: number;
+}
+
+export class Crew {
+  readonly group = new Group();
+  private readonly body: InstancedMesh;
+  private readonly lights: InstancedMesh;
+  private gear: InstancedMesh | null = null;
+  private readonly members: Member[];
+  private last = 0;
+  private readonly local = new Matrix4();
+  private readonly matrix = new Matrix4();
+  private readonly position = new Vector3();
+  private readonly turn = new Quaternion();
+  private readonly scale = new Vector3();
+  private readonly up = new Vector3(0, 1, 0);
+
+  constructor(centerOf: (owner: Owner) => Point, facing: number) {
+    this.members = OWNERS.map((owner, i) => {
+      const holder = { position: new Vector3(), quaternion: new Quaternion() };
+      placeOnSurface(holder, centerOf(owner), 0.04, facing);
+      return { owner, base: new Matrix4().compose(holder.position, holder.quaternion, new Vector3(1, 1, 1)), hired: false, working: false, hop: -10, walk: i * 1.7 };
+    });
+    this.body = new InstancedMesh(bodyShape(), new MeshLambertMaterial({ flatShading: true, vertexColors: true }), OWNERS.length);
+    this.lights = new InstancedMesh(lightShape(), new MeshBasicMaterial({ toneMapped: false }), OWNERS.length);
+    for (const mesh of [this.body, this.lights]) mesh.frustumCulled = false;
+    this.members.forEach((member, i) => this.lights.setColorAt(i, new Color(LIGHT[member.owner])));
+    this.group.add(this.body, this.lights);
+    this.group.visible = false;
+  }
+
+  /** Echipamentul și culorile sectorului. */
+  use(sector: number) {
+    const look = agentGearOf(sector);
+    (this.body.material as MeshLambertMaterial).color.set(look.body);
+    this.disposeGear();
+    this.gear = new InstancedMesh(GEAR[look.shape](), new MeshLambertMaterial({ color: look.gear, emissive: look.gear, emissiveIntensity: 0.15, flatShading: true }), OWNERS.length);
+    this.gear.frustumCulled = false;
+    this.group.add(this.gear);
+  }
+
+  /** Cine e angajat și cine lucrează. */
+  set(agents: GameState['agents']) {
+    let changed = false;
+    for (const member of this.members) {
+      const hired = agents[member.owner] !== undefined;
+      const working = agents[member.owner] === true;
+      if (hired === member.hired && working === member.working) continue;
+      if (hired && !member.hired) member.hop = this.last;
+      member.hired = hired;
+      member.working = working;
+      changed = true;
+    }
+    if (!changed) return;
+    const color = new Color();
+    this.members.forEach((member, i) => this.lights.setColorAt(i, color.set(LIGHT[member.owner]).multiplyScalar(member.working ? 1 : 0.22)));
+    if (this.lights.instanceColor) this.lights.instanceColor.needsUpdate = true;
+    this.group.visible = this.members.some((member) => member.hired);
+  }
+
+  /** Agentul a cumpărat un nivel: sare de bucurie (cel mult o săritură odată). */
+  hop(owner: Owner) {
+    const member = this.members.find((item) => item.owner === owner);
+    if (member && this.last - member.hop > HOP_SECONDS) member.hop = this.last;
+  }
+
+  update(time: number) {
+    const passed = Math.min(Math.max(time - this.last, 0), 0.1);
+    this.last = time;
+    if (!this.group.visible) return;
+    this.members.forEach((member, i) => {
+      if (member.working) member.walk += passed * 0.55;
+      const across = Math.sin(member.walk);
+      const p = (time - member.hop) / HOP_SECONDS;
+      const jump = p >= 0 && p < 1 ? Math.sin(p * Math.PI) : 0;
+      const hover = member.working ? 0.035 + 0.02 * Math.sin(time * 3 + i) : 0;
+      this.position.set(across * REACH, hover + 0.2 * jump, FRONT - (FRONT - EDGE) * across * across);
+      // Privește înainte și puțin în direcția în care merge; la săritură se învârte o dată.
+      this.turn.setFromAxisAngle(this.up, (member.working ? 0.6 * Math.cos(member.walk) : 0) + (jump > 0 ? p * Math.PI * 2 : 0));
+      this.scale.setScalar(member.hired ? SIZE : 0);
+      this.matrix.multiplyMatrices(member.base, this.local.compose(this.position, this.turn, this.scale));
+      for (const mesh of [this.body, this.lights, this.gear]) mesh?.setMatrixAt(i, this.matrix);
+    });
+    for (const mesh of [this.body, this.lights, this.gear]) if (mesh) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private disposeGear() {
+    if (!this.gear) return;
+    this.group.remove(this.gear);
+    this.gear.geometry.dispose();
+    (this.gear.material as MeshLambertMaterial).dispose();
+    this.gear.dispose();
+    this.gear = null;
+  }
+}

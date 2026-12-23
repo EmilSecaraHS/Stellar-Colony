@@ -1,10 +1,8 @@
-// Lumea din jurul clădirilor: asteroidul cu solul lui, parcelele curbate, conductele, rocile și spațiul.
+// Lumea din jurul clădirilor: asteroidul cu solul lui, parcelele curbate, conductele și rocile. Cerul e în sky.ts.
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
-  Color,
   CylinderGeometry,
   DodecahedronGeometry,
   Float32BufferAttribute,
@@ -14,19 +12,15 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  Points,
-  PointsMaterial,
   Quaternion,
   SphereGeometry,
-  Sprite,
-  SpriteMaterial,
   TubeGeometry,
   Vector3,
   type Texture,
 } from 'three';
 import { makeDecor, makeRoute, pointAt, routeLength, BRANCHES, TRUNK, type Point, type Rect } from '../ui/mapLayout';
 import { flatAt, frameAt, MAP_ORIGIN, PX_PER_UNIT, R, surfacePoint, toFlat } from './asteroid';
-import { GROUND_SPAN_PX, nebulaTexture, planetTexture, softDisc } from './textures';
+import { GROUND_SPAN_PX } from './textures';
 
 // ---------- solul ----------
 
@@ -183,7 +177,7 @@ export function createRocks() {
     far.push({ x: MAP_ORIGIN[0] + Math.cos(angle) * distance, y: MAP_ORIGIN[1] + Math.sin(angle) * distance, r: 10 + rand() * 40 });
   }
   const geometry = new DodecahedronGeometry(1, 0);
-  const material = new MeshLambertMaterial({ color: '#4c455c', flatShading: true });
+  const material = new MeshLambertMaterial({ flatShading: true });
   const big = new InstancedMesh(geometry, material, rocks.length + far.length);
   const matrix = new Matrix4();
   const holder = { position: new Vector3(), quaternion: new Quaternion() };
@@ -215,73 +209,5 @@ export function createRocks() {
     pebbles.setMatrixAt(i, matrix);
   }
   pebbles.instanceMatrix.needsUpdate = true;
-  return { big, pebbles };
-}
-
-// ---------- spațiul ----------
-
-/**
- * Stelele, o nebuloasă discretă și o planetă îndepărtată. Stau departe, deci par fixe când camera se mută.
- * Planeta și nebuloasa se așază cu `placeSky`, deasupra orizontului din privirea de la pornire.
- */
-export function createSpace() {
-  const group = new Group();
-  group.name = 'space';
-  const count = 2600;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  let seed = 11;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const color = new Color();
-  for (let i = 0; i < count; i++) {
-    const z = rand() * 2 - 1;
-    const angle = rand() * Math.PI * 2;
-    const ring = Math.sqrt(1 - z * z);
-    const distance = 420;
-    positions.set([Math.cos(angle) * ring * distance, z * distance, Math.sin(angle) * ring * distance], i * 3);
-    const tint = rand();
-    color.set(tint < 0.15 ? '#ffd9a8' : tint < 0.35 ? '#a9c4ff' : '#e9eefb').multiplyScalar(0.45 + rand() * 0.55);
-    colors.set([color.r, color.g, color.b], i * 3);
-  }
-  const stars = new BufferGeometry();
-  stars.setAttribute('position', new BufferAttribute(positions, 3));
-  stars.setAttribute('color', new BufferAttribute(colors, 3));
-  group.add(new Points(stars, new PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false })));
-
-  // Nebuloasa: câțiva nori moi, peste stele.
-  const clouds: [string[], number, number][] = [
-    [['#6b3fd6', '#2a5ff5', '#c04fb0'], 3, 300],
-    [['#2a5ff5', '#2fe0ff'], 5, 220],
-    [['#c04fb0', '#ff7a3d'], 8, 260],
-  ];
-  const nebulae = clouds.map(([palette, seedValue, size]) => {
-    const sprite = new Sprite(
-      new SpriteMaterial({ map: nebulaTexture(palette, seedValue), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false }),
-    );
-    sprite.scale.set(size, size, 1);
-    group.add(sprite);
-    return sprite;
-  });
-
-  // O planetă albastră, departe, deasupra orizontului.
-  const planet = new Mesh(new SphereGeometry(12, 32, 20), new MeshLambertMaterial({ map: planetTexture(), fog: false }));
-  planet.rotation.z = 0.35;
-  group.add(planet);
-  const halo = new Sprite(new SpriteMaterial({ map: softDisc(), color: '#6b8fd6', transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, fog: false }));
-  halo.scale.set(42, 42, 1);
-  group.add(halo);
-
-  /** Așază planeta și norii în direcțiile date de cameră (puncte de pe ecran, ca la pornire). */
-  const placeSky = (direction: (x: number, y: number) => Vector3, from: Vector3) => {
-    planet.position.copy(from).addScaledVector(direction(0.62, 0.9), 360);
-    halo.position.copy(planet.position);
-    nebulae[0].position.copy(from).addScaledVector(direction(-0.6, 0.9), 380);
-    nebulae[1].position.copy(from).addScaledVector(direction(0.2, 1.05), 400);
-    nebulae[2].position.copy(from).addScaledVector(direction(-0.2, -2.6), 420);
-  };
-  /** Planeta se rotește încet în jurul axei ei: o tură în aproape trei minute. */
-  const spin = (time: number) => {
-    planet.rotation.y = time * 0.035;
-  };
-  return { group, placeSky, spin };
+  return { big, pebbles, material };
 }

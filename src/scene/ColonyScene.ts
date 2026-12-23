@@ -2,7 +2,7 @@
 // și anunță atingerile; etichetele și valorile de pe conducte sunt view-uri React Native, așezate la fiecare cadru.
 // Desenează într-un context WebGL de la expo-gl (GLView), cu Three.js.
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
-import { Platform } from 'react-native';
+import { PixelRatio, Platform } from 'react-native';
 import {
   AdditiveBlending,
   Box3,
@@ -44,6 +44,7 @@ import {
   hasNextSector,
   isPortalOpen,
   meteoriteCount,
+  OWNERS,
   starsAt,
   storageCapacity,
   UNITS,
@@ -59,11 +60,17 @@ import { meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from '../ui/tar
 import { flatAt, frameAt, raySphere, surfacePoint, toFlat, type Flat } from './asteroid';
 import { clamp, forwardFlat, leadDistance, mixPose, poseCamera, type FlatBounds, type Pose } from './cameraRig';
 import { beamBetween, blobShadow, Flows, MeteoriteField, Portal, pulse, type FlowChips } from './effects';
+import { Crew } from './crew';
 import { detachWebGL2Prototype } from './glCompat';
 import { buildModel, setDormant, type UnitModel } from './models';
-import { JobQueue } from './jobs';
+import { JobQueue, type Job } from './jobs';
+import { disposeBuilding } from './parts';
+import { Props } from './props';
+import { lookOf } from './sectors';
+import { Sky } from './sky';
+import { surfaceSize } from './surface';
 import { groundJob, groundPreview, outlineJob, plotJob, plotPreview } from './textures';
-import { createAsteroid, createPipes, createRocks, createSpace, curvedRect, placeOnSurface } from './world';
+import { createAsteroid, createPipes, createRocks, curvedRect, placeOnSurface } from './world';
 
 /** Cum se mișcă camera: fixă (unghiul din config), cu unghi ales de jucător sau liberă (rotire, înclinare). */
 export type ViewMode = 'fixed' | 'custom' | 'free';
@@ -134,6 +141,30 @@ interface UnitView {
 const rectOf = (unit: UnitId): Rect => (unit === ANTENNA ? ANTENNA_TILE : TILES[unit]);
 const centerOf = (rect: Rect): Point => [rect.x + rect.width / 2, rect.y + rect.height / 2];
 
+/** Clădirile stau cu fața spre camera de la pornire. */
+const FACING = (-CAMERA_YAW_DEG * Math.PI) / 180;
+
+/** Clădirea unei unități într-un sector, cu zona ei de atingere și locul etichetei, după înălțimea ei. */
+function buildUnit(unit: UnitId, rect: Rect, center: Point, sector: number) {
+  const model = buildModel(unit, sector);
+  placeOnSurface(model.root, center, 0.03, FACING);
+  // Zona de atingere: parcela și clădirea, ca o cutie invizibilă.
+  const reach = new BoxGeometry(rect.width / 100, model.height + 0.2, rect.height / 100);
+  reach.translate(0, (model.height + 0.2) / 2, 0);
+  const { u, v } = toFlat(center);
+  return { model, reach, anchor: surfacePoint(u, v, model.height + 0.18) };
+}
+type BuiltUnit = ReturnType<typeof buildUnit>;
+
+function* modelsJob(views: readonly UnitView[], sector: number): Job<Map<UnitId, BuiltUnit>> {
+  const units = new Map<UnitId, BuiltUnit>();
+  for (const { unit, rect, center } of views) {
+    units.set(unit, buildUnit(unit, rect, center, sector));
+    yield;
+  }
+  return units;
+}
+
 /** Camera nu pleacă de deasupra hărții: punctul privit rămâne în solul din jurul coloniei. */
 const PAN_MARGIN = 150;
 const BOUNDS: FlatBounds = (() => {
@@ -190,10 +221,19 @@ export class ColonyScene {
   private readonly outlineWaiting = new Map<string, MeshBasicMaterial[]>();
   /** Texturile mari, calculate pe bucăți în cadrele scenei. */
   private readonly jobs = new JobQueue();
+  /** Clădirile sectorului următor, construite din timp, cât se culeg meteoriții. */
+  private nextModels: { sector: number; units: Map<UnitId, BuiltUnit> } | null = null;
   /** Solurile întregi gata calculate, pe sector (cel de acum și, spre final, următorul). */
   private readonly grounds = new Map<number, Texture>();
   private antennaBeam: Mesh | null = null;
-  private spinSky: (time: number) => void = () => {};
+  private readonly fog = new FogExp2('#07080f', 0.011);
+  private readonly ambient = new HemisphereLight();
+  private readonly sun = new DirectionalLight();
+  private readonly sky: Sky;
+  private readonly props = new Props();
+  /** Agenții: roboțeii de lângă clădiri. */
+  private readonly crew: Crew;
+  private readonly rockMaterial: MeshLambertMaterial;
   private ground: Texture;
   /** Sectorul al cărui sol mic e pe asteroid de la pornire (până la prima actualizare). */
   private previewSector = 0;
@@ -206,6 +246,8 @@ export class ColonyScene {
   private tween: { from: Pose; to: Pose; start: number; ms: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   private frame = 0;
   private disposed = false;
+  /** Scena desenează doar cât aplicația e pe ecran (vezi `setActive`). */
+  private active = true;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private gesture: {
     kind: 'pan' | 'pinch' | 'spin';
@@ -219,6 +261,8 @@ export class ColonyScene {
   private moved = false;
   private width = 1;
   private height = 1;
+  /** Harta și-a aflat mărimea (din `onLayout`). */
+  private measured = false;
   private bufferWidth = 0;
   private bufferHeight = 0;
   /** Mărimea fiecărei etichete (din `onLayout`), pentru suprapuneri și atingeri. */
@@ -233,6 +277,8 @@ export class ColonyScene {
     private readonly gl: ExpoWebGLRenderingContext,
     private readonly overlay: SceneOverlay,
     private readonly events: SceneEvents,
+    /** Sectorul ale cărui clădiri se construiesc de la început. */
+    private modelSector = 0,
   ) {
     // Expo Go are încă un expo-gl în care contextul WebGL 2 pare WebGL 1 pentru Three.js (vezi glCompat.ts).
     detachWebGL2Prototype();
@@ -246,43 +292,43 @@ export class ColonyScene {
     this.camera = new PerspectiveCamera(CAMERA_FOV_DEG, 1, 0.1, 900);
     this.pose = { ...START, distance: CAMERA_DISTANCE, elevation: CAMERA_TILT_DEG, azimuth: CAMERA_YAW_DEG };
 
-    this.scene.fog = new FogExp2('#07080f', 0.011);
-    this.scene.add(new HemisphereLight('#9aa8ff', '#1c1526', 1.75));
-    const sun = new DirectionalLight('#fff0dc', 3.1);
-    sun.position.set(-14, 20, 11);
-    this.scene.add(sun);
+    // Culorile luminii și ale ceții vin din sector (vezi `useLook`).
+    this.scene.fog = this.fog;
+    this.sun.position.set(-14, 20, 11);
+    this.scene.add(this.ambient, this.sun);
 
     // Solul pornește cu varianta mică; cel întreg se calculează pe bucăți (vezi `useGround`).
     this.ground = groundPreview(0);
     this.asteroid = createAsteroid(this.ground);
-    const space = createSpace();
-    this.spinSky = space.spin;
-    this.scene.add(this.asteroid, space.group, createPipes());
+    this.scene.add(this.asteroid, createPipes(), this.props.group);
     const rocks = createRocks();
     this.pebbles = rocks.pebbles;
+    this.rockMaterial = rocks.material;
     this.scene.add(rocks.big, rocks.pebbles);
 
-    // Clădirile stau cu fața spre camera de la pornire.
-    const facing = (-CAMERA_YAW_DEG * Math.PI) / 180;
-    UNITS.forEach((unit, index) => this.addUnit(unit, index, facing));
+    UNITS.forEach((unit, index) => this.addUnit(unit, index));
+    this.crew = new Crew((owner) => centerOf(rectOf(owner)), FACING);
+    this.scene.add(this.crew.group);
     const coreView = this.units.get('core')!;
     const coreFlat = toFlat(coreView.center);
     const coreTop = coreView.anchor.clone().addScaledVector(frameAt(coreFlat.u, coreFlat.v).up, -0.25);
     this.flows = new Flows(overlay, coreTop, (owner) => this.arrive(owner));
     this.scene.add(this.flows.sparks, this.meteorites.group);
-    this.portal = new Portal(facing);
+    this.portal = new Portal(FACING);
     this.scene.add(this.portal.group);
 
     this.applyPose();
-    // Planeta și nebuloasa stau deasupra orizontului pe care îl vede camera la pornire.
-    const direction = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
-    space.placeSky(direction, this.camera.position.clone());
+    // Cerul se așază față de privirea de la pornire: planetele stau deasupra orizontului pe care îl vede ea.
+    const start = this.camera.clone();
+    const direction = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(start).sub(start.position).normalize();
+    this.sky = new Sky(this.jobs, direction, start.position, PixelRatio.get());
+    this.scene.add(this.sky.group);
     this.frame = requestAnimationFrame(this.tick);
   }
 
   // ---------- clădirile ----------
 
-  private addUnit(unit: UnitId, index: number, facing: number) {
+  private addUnit(unit: UnitId, index: number) {
     const rect = rectOf(unit);
     const center = centerOf(rect);
     const aspect = rect.height / rect.width;
@@ -320,26 +366,65 @@ export class ColonyScene {
     );
     const outline = new Mesh(curvedRect(rect, 0.04, 14), outlineMaterial);
     outline.visible = false;
-    const model = buildModel(unit);
-    placeOnSurface(model.root, center, 0.03, facing);
     const shadow = blobShadow(center, (Math.min(rect.width, rect.height) / 100) * 1.05);
-    // Zona de atingere: parcela și clădirea, ca o cutie invizibilă.
-    const box = new BoxGeometry(rect.width / 100, model.height + 0.2, rect.height / 100);
-    box.translate(0, (model.height + 0.2) / 2, 0);
-    const proxy = new Mesh(box, new MeshBasicMaterial({ visible: false }));
+    const { model, reach, anchor } = buildUnit(unit, rect, center, this.modelSector);
+    const proxy = new Mesh(reach, new MeshBasicMaterial({ visible: false }));
     placeOnSurface(proxy, center);
     proxy.userData.target = unit;
-    const { u, v } = toFlat(center);
-    const anchor = surfacePoint(u, v, model.height + 0.18);
     this.scene.add(plot, shadow, outline, model.root, proxy);
     this.units.set(unit, { unit, index, rect, center, model, outline, proxy, anchor, bounce: -10 });
   }
 
-  // ---------- solul ----------
+  /** Construiește din timp clădirile unui sector, câte una pe cadru, ca trecerea prin portal să nu se oprească. */
+  private prepareModels(sector: number) {
+    if (sector === this.modelSector || this.nextModels?.sector === sector) return;
+    this.jobs.add(`models-${sector}`, modelsJob([...this.units.values()], sector), (units) => (this.nextModels = { sector, units }), 2);
+  }
+
+  /** Reconstruiește clădirile pentru alt sector: fiecare lume are fabricile ei. */
+  private useModels(sector: number) {
+    if (sector === this.modelSector) return;
+    this.modelSector = sector;
+    this.jobs.drop((key) => key.startsWith('models-'));
+    const ready = this.nextModels?.sector === sector ? this.nextModels.units : null;
+    this.nextModels = null;
+    for (const view of this.units.values()) {
+      const { model, reach, anchor } = ready?.get(view.unit) ?? buildUnit(view.unit, view.rect, view.center, sector);
+      this.scene.remove(view.model.root);
+      disposeBuilding(view.model.root);
+      view.proxy.geometry.dispose();
+      view.proxy.geometry = reach;
+      this.scene.add(model.root);
+      view.model = model;
+      view.anchor = anchor;
+      // Clădirea nouă e aprinsă: `update` o stinge dacă e încă blocată.
+      view.dormant = undefined;
+    }
+  }
+
+  // ---------- sectorul ----------
+
+  /** Schimbă tot ce ține de sector în afară de sol: lumina, ceața, cerul, pietrele și formațiunile. */
+  private useLook(sector: number, meteorites: number) {
+    const look = lookOf(sector);
+    this.renderer.setClearColor(look.space);
+    this.fog.color.set(look.space);
+    this.ambient.color.set(look.light.sky);
+    this.ambient.groundColor.set(look.light.ground);
+    this.ambient.intensity = look.light.ambient;
+    this.sun.color.set(look.light.sun);
+    this.sun.intensity = look.light.sunPower;
+    this.rockMaterial.color.set(look.rock);
+    this.sky.use(sector);
+    this.props.use(sector, meteorites);
+    this.useModels(sector);
+    this.crew.use(sector);
+  }
 
   /** Pune pe asteroid solul unui sector: cel întreg, dacă e gata, altfel varianta mică până se termină. */
   private useGround(sector: number) {
     this.sector = sector;
+    this.jobs.drop((key) => key.startsWith('ground-') && key !== `ground-${sector}`);
     const ready = this.grounds.get(sector);
     if (ready) this.setGround(ready);
     else {
@@ -402,9 +487,16 @@ export class ColonyScene {
     this.selected = selected;
     const time = performance.now() / 1000;
 
-    if (state.sector !== this.sector) this.useGround(state.sector);
-    // Cât jucătorul culege meteoriții, solul sectorului următor se pregătește în fundal: portalul trece pe loc.
-    if (state.antenna && hasNextSector(state)) this.prepareGround(state.sector + 1);
+    if (state.sector !== this.sector) {
+      this.useGround(state.sector);
+      this.useLook(state.sector, meteoriteCount(state));
+    }
+    // Cât jucătorul culege meteoriții, solul, clădirile și planetele sectorului următor se pregătesc în fundal: portalul trece pe loc.
+    if (state.antenna && hasNextSector(state)) {
+      this.prepareGround(state.sector + 1);
+      this.prepareModels(state.sector + 1);
+      this.sky.prepare(state.sector + 1);
+    }
 
     for (const view of this.units.values()) {
       const dormant = view.unit === ANTENNA ? !state.antenna : state.levels[view.unit] === 0;
@@ -416,6 +508,10 @@ export class ColonyScene {
       const stars = view.unit === ANTENNA ? 0 : starsAt(state.levels[view.unit]);
       view.model.root.scale.setScalar(1 + stars * 0.04);
     }
+    // Agenții: cine e angajat, cine lucrează și cine tocmai a cumpărat un nivel.
+    this.crew.set(state.agents);
+    if (before) for (const owner of OWNERS) if (state.agents[owner] && state.levels[owner] > before.levels[owner]) this.crew.hop(owner);
+
     const core = this.units.get('core')!;
     if (core.model.fill) {
       const capacity = storageCapacity(state);
@@ -457,18 +553,31 @@ export class ColonyScene {
   // ---------- cadrul ----------
 
   private readonly tick = (now: number) => {
-    if (this.disposed) return;
+    if (this.disposed || !this.active) return;
     this.frame = requestAnimationFrame(this.tick);
     this.renderFrame(now);
   };
 
-  /** Suprafața de desen a GLView se poate schimba (pe web, odată cu fereastra): Three.js o urmează. */
+  /**
+   * Oprește desenarea cât aplicația nu e pe ecran și o reia la revenire. Pe iOS, expo-gl nu mai execută nimic
+   * cât aplicația e inactivă (centrul de control, comutatorul de aplicații): cadrele cerute atunci s-ar aduna
+   * și s-ar executa toate deodată la revenire.
+   */
+  setActive(active: boolean) {
+    if (this.disposed || active === this.active) return;
+    this.active = active;
+    cancelAnimationFrame(this.frame);
+    if (active) this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** Suprafața de desen a GLView se schimbă odată cu harta: Three.js o urmează (vezi surface.ts). */
   private syncBuffer() {
-    const { drawingBufferWidth: w, drawingBufferHeight: h } = this.gl;
+    const layout = this.measured ? { width: this.width, height: this.height } : null;
+    const { width: w, height: h } = surfaceSize(this.gl, layout, Platform.OS === 'web' ? null : PixelRatio.get());
     if (w === this.bufferWidth && h === this.bufferHeight) return;
     this.bufferWidth = w;
     this.bufferHeight = h;
-    this.renderer.setSize(Math.max(w, 1), Math.max(h, 1), false);
+    this.renderer.setSize(w, h, false);
   }
 
   private renderFrame(now = performance.now()) {
@@ -496,7 +605,8 @@ export class ColonyScene {
     }
     this.meteorites.update(time, state ? canHarvest(state) : false);
     this.portal.update(time);
-    this.spinSky(time);
+    this.crew.update(time);
+    this.sky.update(time);
     this.pebbles.visible = this.pose.distance < 20;
     this.flows.update(now, this.camera, this.width, this.height, frameAt(this.pose.u, this.pose.v).up);
     this.syncBuffer();
@@ -565,9 +675,10 @@ export class ColonyScene {
   resize(width: number, height: number) {
     this.width = Math.max(width, 1);
     this.height = Math.max(height, 1);
+    this.measured = true;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
-    this.renderFrame();
+    if (this.active) this.renderFrame();
   }
 
   // ---------- camera ----------

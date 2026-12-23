@@ -1,6 +1,7 @@
-// Clădirile, ca modele 3D low-poly construite din forme simple. Sunt placeholdere cu mărimile și pozițiile
-// finale; prompturile pentru modelele finale sunt în docs/art/prompts-3d.md. Fiecare clădire are două niveluri
-// de detaliu (LOD): modelul întreg aproape și o siluetă simplă de departe.
+// Clădirile, ca modele 3D low-poly construite din forme simple. Aici sunt fabricile sectorului 1, nucleul și Antena;
+// fabricile celorlalte sectoare sunt în src/scene/factories, câte un fișier pe sector. Prompturile pentru modele
+// făcute de un artist sunt în docs/art/prompts-3d.md. Fiecare clădire are două niveluri de detaliu (LOD): modelul
+// întreg aproape și o siluetă simplă de departe.
 import {
   BoxGeometry,
   CircleGeometry,
@@ -16,13 +17,18 @@ import {
   OctahedronGeometry,
   SphereGeometry,
   TorusGeometry,
-  type BufferGeometry,
   type Material,
   type Object3D,
 } from 'three';
+import { FACTORIES, type FactoryId } from '../data/balance';
 import { LOD_DISTANCE } from '../data/config';
-import type { UnitId } from '../game/engine';
+import { ANTENNA, type UnitId } from '../game/engine';
 import { LIGHT } from '../ui/factories';
+import { CRIMSON } from './factories/crimson';
+import { FROST } from './factories/frost';
+import { IRON } from './factories/iron';
+import { RIM } from './factories/rim';
+import { glow, part, solid, type Builder, type Building } from './parts';
 import { swirlTexture } from './textures';
 
 export interface UnitModel {
@@ -36,38 +42,29 @@ export interface UnitModel {
   fill?: Mesh;
 }
 
-const materials = new Map<string, Material>();
-
-/** Metal, piatră sau sticlă, cu umbrire plată (low-poly). Materialele se refolosesc între clădiri. */
-function solid(color: string, emissive = '#000000', intensity = 0): MeshLambertMaterial {
-  const key = `${color}|${emissive}|${intensity}`;
-  let material = materials.get(key) as MeshLambertMaterial | undefined;
-  if (!material) {
-    material = new MeshLambertMaterial({ color, emissive, emissiveIntensity: intensity, flatShading: true });
-    materials.set(key, material);
-  }
-  return material;
-}
-
-/** O lumină: culoare plină, fără umbre. Fiecare clădire are a ei, ca să poată pulsa. */
-const glow = (color: string, opacity = 1) =>
-  new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false });
-
 const STEEL = '#8b94ac';
 const DARK = '#3a4157';
 const STONE = '#6c6378';
 const WHITE = '#c9cfdb';
 
-function part(geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0): Mesh {
-  const mesh = new Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  return mesh;
+/** Metalul nucleului și al Antenei, potrivit cu fabricile fiecărui sector. */
+interface Metal {
+  steel: string;
+  dark: string;
+  white: string;
 }
+const METALS: readonly Metal[] = [
+  { steel: STEEL, dark: DARK, white: WHITE },
+  { steel: '#8fb1c6', dark: '#2b4761', white: '#eaf4fb' },
+  { steel: '#a8562e', dark: '#2c2e37', white: '#b1b7c3' },
+  { steel: '#cf7d50', dark: '#43252f', white: '#e8294f' },
+  { steel: '#e9b54c', dark: '#3a3670', white: '#f3e9d0' },
+];
 
 /** Silueta de departe: o cutie cu culoarea clădirii și o lumină deasupra. */
-function farModel(width: number, height: number, depth: number, light: string): Group {
+function farModel(width: number, height: number, depth: number, light: string, dark: string): Group {
   const group = new Group();
-  group.add(part(new BoxGeometry(width, height, depth), solid(DARK), 0, height / 2, 0));
+  group.add(part(new BoxGeometry(width, height, depth), solid(dark), 0, height / 2, 0));
   group.add(part(new BoxGeometry(width * 0.5, height * 0.18, depth * 0.5), glow(light), 0, height * 0.8, 0));
   return group;
 }
@@ -79,12 +76,9 @@ function withLod(detail: Object3D, far: Object3D): LOD {
   return lod;
 }
 
-type Builder = () => { detail: Group; height: number; animate: (time: number) => void; fill?: Mesh };
-
 /** Forja de rocă: cuptor de piatră legat cu fier, gura încinsă, coș. */
-const rockForge: Builder = () => {
+const rockForge: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f1;
   g.add(part(new CylinderGeometry(0.48, 0.52, 0.12, 12), solid(DARK), 0, 0.06, 0));
   const dome = part(new SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), solid(STONE), 0, 0.12, 0);
   dome.scale.y = 0.95;
@@ -109,9 +103,8 @@ const rockForge: Builder = () => {
 };
 
 /** Topitoria solară: creuzet de aliaj topit, oglinzi albastre pe brațe. */
-const solarSmelter: Builder = () => {
+const solarSmelter: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f2;
   g.add(part(new BoxGeometry(0.72, 0.16, 0.72), solid(DARK), 0, 0.08, 0));
   g.add(part(new CylinderGeometry(0.2, 0.15, 0.26, 10), solid(STEEL), 0, 0.29, 0));
   const melt = glow(light);
@@ -141,9 +134,8 @@ const solarSmelter: Builder = () => {
 };
 
 /** Rafinăria ionică: două rezervoare și o coloană cu inele de ioni. */
-const ionRefinery: Builder = () => {
+const ionRefinery: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f3;
   g.add(part(new CylinderGeometry(0.48, 0.5, 0.08, 12), solid(DARK), 0, 0.04, 0));
   for (const x of [-0.27, 0.27]) {
     g.add(part(new CylinderGeometry(0.14, 0.14, 0.42, 10), solid(STEEL), x, 0.29, 0.05));
@@ -165,9 +157,8 @@ const ionRefinery: Builder = () => {
 };
 
 /** Reactorul cu plasmă: dom alb, miez magenta, inel de plasmă. */
-const plasmaReactor: Builder = () => {
+const plasmaReactor: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f4;
   g.add(part(new CylinderGeometry(0.46, 0.5, 0.12, 14), solid(DARK), 0, 0.06, 0));
   g.add(part(new SphereGeometry(0.36, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), solid(WHITE), 0, 0.12, 0));
   const core = part(new IcosahedronGeometry(0.12, 1), glow(light), 0, 0.5, 0);
@@ -186,9 +177,8 @@ const plasmaReactor: Builder = () => {
 };
 
 /** Turnul gravitonic: turn ascuțit, inele care plutesc. */
-const gravitonTower: Builder = () => {
+const gravitonTower: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f5;
   g.add(part(new BoxGeometry(0.62, 0.12, 0.62), solid(DARK), 0, 0.06, 0));
   g.add(part(new CylinderGeometry(0.1, 0.25, 1.6, 8), solid('#4b4470'), 0, 0.92, 0));
   const tip = part(new OctahedronGeometry(0.12, 0), glow(light), 0, 1.86, 0);
@@ -213,9 +203,8 @@ const gravitonTower: Builder = () => {
 };
 
 /** Matricea cuantică: un cub-rețea pe un soclu, cu un miez verde care se rotește. */
-const quantumMatrix: Builder = () => {
+const quantumMatrix: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f6;
   g.add(part(new CylinderGeometry(0.3, 0.4, 0.26, 6), solid(DARK), 0, 0.13, 0));
   const cage = new Group();
   cage.position.y = 0.82;
@@ -242,9 +231,8 @@ const quantumMatrix: Builder = () => {
 };
 
 /** Inima stelară: o stea captivă într-o cușcă de inele. */
-const stellarHeart: Builder = () => {
+const stellarHeart: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f7;
   g.add(part(new CylinderGeometry(0.24, 0.42, 0.36, 8), solid(DARK), 0, 0.18, 0));
   const star = part(new IcosahedronGeometry(0.24, 1), glow(light), 0, 0.95, 0);
   g.add(star);
@@ -273,9 +261,8 @@ const stellarHeart: Builder = () => {
 };
 
 /** Poarta singularității: un inel în picioare, cu orizontul albastru în mijloc. */
-const singularityGate: Builder = () => {
+const singularityGate: Builder = (light) => {
   const g = new Group();
-  const light = LIGHT.f8;
   g.add(part(new BoxGeometry(0.92, 0.12, 0.42), solid(DARK), 0, 0.06, 0));
   for (const x of [-0.46, 0.46]) g.add(part(new BoxGeometry(0.12, 1.15, 0.2), solid(STEEL), x, 0.62, 0));
   const ring = part(new TorusGeometry(0.44, 0.06, 6, 26), solid(WHITE, '#2a3a66', 0.4), 0, 0.95, 0);
@@ -292,7 +279,7 @@ const singularityGate: Builder = () => {
 };
 
 /** Nucleul coloniei: turnul care strânge tot, cu miezul de energie vizibil prin sticlă. */
-const colonyCore: Builder = () => {
+const colonyCore = ({ steel: STEEL, dark: DARK, white: WHITE }: Metal): Building => {
   const g = new Group();
   const light = LIGHT.core;
   g.add(part(new CylinderGeometry(0.5, 0.56, 0.18, 12), solid(DARK), 0, 0.09, 0));
@@ -322,7 +309,7 @@ const colonyCore: Builder = () => {
 };
 
 /** Antena: turn zăbrelit, antenă parabolică, lumină de semnal. */
-const antenna: Builder = () => {
+const antenna = ({ steel: STEEL, dark: DARK, white: WHITE }: Metal): Building => {
   const g = new Group();
   g.add(part(new BoxGeometry(0.56, 0.16, 0.56), solid(DARK), 0, 0.08, 0));
   const leg = solid(STEEL);
@@ -367,23 +354,27 @@ const antenna: Builder = () => {
   };
 };
 
-const BUILDERS: Record<UnitId, Builder> = {
-  f1: rockForge,
-  f2: solarSmelter,
-  f3: ionRefinery,
-  f4: plasmaReactor,
-  f5: gravitonTower,
-  f6: quantumMatrix,
-  f7: stellarHeart,
-  f8: singularityGate,
-  core: colonyCore,
-  antenna,
-};
+/** Fabricile fiecărui sector, în ordinea deblocării (numele lor sunt în SECTOR_FACTORIES, din config.ts). */
+const SECTOR_BUILDERS: readonly (readonly Builder[])[] = [
+  [rockForge, solarSmelter, ionRefinery, plasmaReactor, gravitonTower, quantumMatrix, stellarHeart, singularityGate],
+  FROST,
+  IRON,
+  CRIMSON,
+  RIM,
+];
 
-/** Modelul unei unități, cu silueta de departe (LOD). */
-export function buildModel(unit: UnitId): UnitModel {
-  const { detail, height, animate, fill } = BUILDERS[unit]();
-  const far = farModel(0.7, height * 0.9, 0.7, LIGHT[unit]);
+function build(unit: UnitId, sector: number): Building {
+  const metal = METALS[sector % METALS.length];
+  if (unit === 'core') return colonyCore(metal);
+  if (unit === ANTENNA) return antenna(metal);
+  const index = FACTORIES.findIndex((factory) => factory.id === (unit as FactoryId));
+  return SECTOR_BUILDERS[sector % SECTOR_BUILDERS.length][index](LIGHT[unit]);
+}
+
+/** Modelul unei unități în sectorul dat, cu silueta de departe (LOD). */
+export function buildModel(unit: UnitId, sector: number): UnitModel {
+  const { detail, height, animate, fill } = build(unit, sector);
+  const far = farModel(0.7, height * 0.9, 0.7, LIGHT[unit], METALS[sector % METALS.length].dark);
   return { root: withLod(detail, far), height, animate, fill };
 }
 

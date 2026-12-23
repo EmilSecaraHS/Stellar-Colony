@@ -1,0 +1,150 @@
+// Piesele din care se construiesc clădirile low-poly: materialele și formele simple. La fiecare formă, `y` e
+// baza ei (nu mijlocul), ca piesele să se poată așeza una peste alta; bilele și inelele au `y` la mijloc.
+import {
+  BoxGeometry,
+  CircleGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  IcosahedronGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  OctahedronGeometry,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { swirlTexture } from './textures';
+
+/** O clădire: modelul detaliat, înălțimea lui și animația pe timp (secunde). `fill` e miezul nucleului, care se umple. */
+export interface Building {
+  detail: Group;
+  height: number;
+  animate: (time: number) => void;
+  fill?: Mesh;
+}
+
+/** Face o clădire; primește lumina unității (culoarea ei din src/ui/factories.ts). */
+export type Builder = (light: string) => Building;
+
+// ---------- materialele ----------
+
+const shared = new Map<string, Material>();
+
+/** Metal, piatră sau gheață, cu umbrire plată (low-poly). Materialele se refolosesc între clădiri. */
+export function solid(color: string, emissive = '#000000', intensity = 0): MeshLambertMaterial {
+  const key = `${color}|${emissive}|${intensity}`;
+  let material = shared.get(key) as MeshLambertMaterial | undefined;
+  if (!material) {
+    material = new MeshLambertMaterial({ color, emissive, emissiveIntensity: intensity, flatShading: true });
+    shared.set(key, material);
+  }
+  return material;
+}
+
+/** O lumină: culoare plină, fără umbre. Fiecare clădire are a ei, ca să poată pulsa. */
+export const glow = (color: string, opacity = 1) => new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false });
+
+/** Sticlă colorată, prin care se vede lumina dinăuntru. */
+export const glass = (color: string, opacity = 0.4) => new MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false });
+
+/** Eliberează memoria unei clădiri care nu mai apare. Materialele comune (`solid`) rămân pentru celelalte. */
+export function disposeBuilding(root: Object3D) {
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    object.geometry.dispose();
+    const material = (object.userData.material ?? object.material) as Material;
+    if (![...shared.values()].includes(material)) material.dispose();
+  });
+}
+
+// ---------- formele ----------
+
+export function part(geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0): Mesh {
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+export const box = (m: Material, w: number, h: number, d: number, x = 0, y = 0, z = 0) => part(new BoxGeometry(w, h, d), m, x, y + h / 2, z);
+
+export const tube = (m: Material, top: number, bottom: number, h: number, x = 0, y = 0, z = 0, sides = 12) =>
+  part(new CylinderGeometry(top, bottom, h, sides), m, x, y + h / 2, z);
+
+export const cone = (m: Material, r: number, h: number, x = 0, y = 0, z = 0, sides = 8) => part(new ConeGeometry(r, h, sides), m, x, y + h / 2, z);
+
+/** Jumătatea de sus a unei sfere. */
+export const dome = (m: Material, r: number, x = 0, y = 0, z = 0) => part(new SphereGeometry(r, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), m, x, y, z);
+
+export const ball = (m: Material, r: number, x = 0, y = 0, z = 0, detail = 1) => part(new IcosahedronGeometry(r, detail), m, x, y, z);
+
+/** Un inel culcat. */
+export const hoop = (m: Material, r: number, thick: number, x = 0, y = 0, z = 0, sides = 22) => turned(ring(m, r, thick, x, y, z, sides), Math.PI / 2);
+
+/** Un inel în picioare, cu fața spre +Z; `arc` lasă doar o parte din el. */
+export const ring = (m: Material, r: number, thick: number, x = 0, y = 0, z = 0, sides = 22, arc = Math.PI * 2) =>
+  part(new TorusGeometry(r, thick, 5, sides, arc), m, x, y, z);
+
+/** Un cristal ascuțit la ambele capete. */
+export function gem(m: Material, r: number, h: number, x = 0, y = 0, z = 0): Mesh {
+  const geometry = new OctahedronGeometry(r, 0);
+  geometry.scale(1, h / (2 * r), 1);
+  return part(geometry, m, x, y + h / 2, z);
+}
+
+export const turned = (mesh: Mesh, x = 0, y = 0, z = 0): Mesh => {
+  mesh.rotation.set(x, y, z);
+  return mesh;
+};
+
+type Spot = readonly [number, number, number];
+const UP = new Vector3(0, 1, 0);
+
+/** O bară între două puncte; cu `end` mai mic decât `r`, se subțiază spre al doilea (un ghimpe, o pană). */
+export function strut(m: Material, r: number, from: Spot, to: Spot, end = r, sides = 6): Mesh {
+  const a = new Vector3(...from);
+  const b = new Vector3(...to);
+  const mesh = new Mesh(new CylinderGeometry(end, r, a.distanceTo(b), sides), m);
+  mesh.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
+  mesh.position.copy(a.add(b).multiplyScalar(0.5));
+  return mesh;
+}
+
+/** Locuri egale pe un cerc: unghiul, x și z ale fiecăruia. */
+export const around = (count: number, r: number, start = 0) =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = start + (i / count) * Math.PI * 2;
+    return { angle, x: Math.sin(angle) * r, z: Math.cos(angle) * r };
+  });
+
+/** Orizontul unei porți: vârtejul din mijlocul ei. */
+export const horizon = (light: string, r: number, y: number, z = 0) =>
+  part(new CircleGeometry(r, 26), new MeshBasicMaterial({ map: swirlTexture(), color: light, toneMapped: false, side: DoubleSide }), 0, y, z);
+
+/** Lipește piesele care nu se mișcă, câte una pe material: clădirea se desenează din puține bucăți. */
+export function still(group: Group, ...meshes: Mesh[]) {
+  const byMaterial = new Map<Material, BufferGeometry[]>();
+  for (const mesh of meshes) {
+    mesh.updateMatrix();
+    const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    geometry.applyMatrix4(mesh.matrix);
+    const material = mesh.material as Material;
+    byMaterial.set(material, [...(byMaterial.get(material) ?? []), geometry]);
+  }
+  for (const [material, list] of byMaterial) group.add(new Mesh(list.length > 1 ? mergeGeometries(list) : list[0], material));
+}
+
+/** Un grup de piese care se mișcă împreună, în jurul unui punct. */
+export function moving(parent: Group, y: number, ...meshes: Mesh[]): Group {
+  const group = new Group();
+  group.position.y = y;
+  still(group, ...meshes);
+  parent.add(group);
+  return group;
+}
