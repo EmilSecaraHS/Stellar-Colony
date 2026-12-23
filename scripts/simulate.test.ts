@@ -4,11 +4,14 @@
 // doar dacă se amortizează mai repede decât ar strânge banii pentru tot ce a rămas din sector.
 // Când a cules ultimul meteorit, trece prin portal. Cu IMPULSE_SECONDS > 0 cumpără pe loc
 // și tot ce costă cel mult atâtea secunde de venit (un jucător grăbit).
+// A doua simulare e un jucător relaxat, cu agenți: se uită pe joc la câteva secunde, angajează agenții, face
+// deblocările și cumpără perkurile care merită; nivelurile le cumpără agenții, după ce sunt angajați.
 // Variabile: SIM_MINUTES (implicit 180), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0).
 import { expect, it } from 'vitest';
-import { FACTORIES, MAX_LEVEL, PACE, type Owner } from '../src/data/balance';
+import { AGENT_SECONDS, FACTORIES, MAX_LEVEL, PACE, type Owner } from '../src/data/balance';
 import { LEVEL1_TARGET_MINUTES, LEVELS } from '../src/data/config';
 import { score } from '../src/game/advisor';
+import { hireAgent, isHired, isWorking, runAgents } from '../src/game/agents';
 import {
   antennaCost,
   buildAntenna,
@@ -42,6 +45,9 @@ import { formatAmount } from '../src/ui/format';
 const MINUTES = Number(process.env.SIM_MINUTES ?? 180);
 const DT = Number(process.env.SIM_STEP ?? 1);
 const IMPULSE_SECONDS = Number(process.env.IMPULSE_SECONDS ?? 0);
+/** Jucătorul relaxat: la câte secunde se uită pe joc și câte niveluri cumpără dintr-o apăsare lungă, cât clădirea nu are agent. */
+const GLANCE_SECONDS = 10;
+const HOLD_LEVELS = 5;
 const SHORT = Object.fromEntries([...FACTORIES.map((f, i) => [f.id, `F${i + 1}`]), ['core', 'Core']]) as Record<Owner, string>;
 
 interface Option {
@@ -214,4 +220,63 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
   expect(levelTimes).toHaveLength(LEVELS.length);
   const durations = levelTimes.map((t, i) => t - (i ? levelTimes[i - 1] : 0));
   for (let i = 2; i < durations.length; i++) expect(durations[i]).toBeGreaterThan(durations[i - 1] * 0.9);
+}, 30 * 60_000);
+
+it('simulare: nivelurile, jucător relaxat, cu agenți', () => {
+  let state = createInitialState();
+  const lines: string[] = [];
+  const levelTimes: number[] = [];
+  let taps = 0;
+
+  for (let t = DT; t <= MINUTES * 60 && levelTimes.length < LEVELS.length; t += DT) {
+    state = step(state, DT).state;
+    for (let i = 0; i < DT / AGENT_SECONDS; i++) state = runAgents(state);
+    if (t % GLANCE_SECONDS !== 0) continue;
+
+    // Cât un agent lipsește, nivelurile clădirii lui le cumpără jucătorul.
+    const pass = (next: GameState, label?: string) => {
+      if (next === state) return;
+      taps++;
+      state = next;
+      if (label) lines.push(`${time(t)}  ${label}   (venit ${formatAmount(income(state))}/s)`);
+    };
+    for (const owner of OWNERS) {
+      if (!isHired(state, owner)) pass(hireAgent(state, owner), `agentul ${SHORT[owner]}`);
+      for (let i = 0; i < HOLD_LEVELS && !isWorking(state, owner) && state.levels[owner] > 0; i++) {
+        const next = buyLevels(state, owner, 1);
+        if (i === 0) pass(next);
+        else state = next;
+      }
+    }
+    const locked = FACTORIES.find((factory) => state.levels[factory.id] === 0);
+    if (locked) pass(buyLevels(state, locked.id, 1), `deblocare ${SHORT[locked.id]}`);
+    // Perkul cel mai bun: dacă merită, jucătorul strânge pentru el înainte de Antenă și de meteoriți.
+    let saving = false;
+    for (;;) {
+      const perks = options(state)
+        .filter((option) => /^(perk|viteză|rețea)/.test(option.label))
+        .map((option) => ({ ...option, score: score(state, option.cost, option.buy({ ...state, energy: option.cost })) }))
+        .sort((a, b) => a.score - b.score);
+      saving = perks.length > 0 && perks[0].score <= remaining(state) / Math.max(income(state).toNumber(), 1e-9);
+      if (!saving || state.energy.lt(perks[0].cost)) break;
+      pass(perks[0].buy(state));
+    }
+    if (!saving && !state.antenna) pass(buildAntenna(state), 'Antena');
+    while (!saving && state.antenna && !isSectorComplete(state)) {
+      const next = harvest(state, state.harvested.length);
+      if (next === state) break;
+      pass(next);
+    }
+    if (isSectorComplete(state)) {
+      levelTimes.push(t);
+      lines.push(`${time(t)}  === nivelul ${levelTimes.length} complet: ${taps} atingeri până acum | ${OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ')}`);
+      if (hasNextSector(state)) state = travel(state);
+    }
+  }
+
+  console.log(['Simulare: jucător relaxat, cu agenți', ...lines].join('\n'));
+  // Agenții nu strică ritmul: cu ei, nivelul 1 ține aproape cât la jucătorul optim, nici mult mai puțin, nici mult mai mult.
+  expect(levelTimes).toHaveLength(LEVELS.length);
+  expect(levelTimes[0] / 60).toBeGreaterThan(LEVEL1_TARGET_MINUTES * 0.9);
+  expect(levelTimes[0] / 60).toBeLessThan(LEVEL1_TARGET_MINUTES * 1.25);
 }, 30 * 60_000);

@@ -318,5 +318,71 @@ export const NAME_SETS = {
 } as const satisfies Record<number, NameSet>;
 
 export type NameSetId = keyof typeof NAME_SETS;
-/** Setul de nume folosit în joc (1–5). */
+/** Setul de nume folosit în joc (1–5): nucleul, Antena și fabricile primului sector. */
 export const NAME_SET: NameSetId = 1;
+
+/**
+ * Fabricile fiecărui sector, în ordinea din LEVELS. La trecerea prin portal, fabricile își păstrează nivelurile,
+ * dar sunt reconstruite pentru lumea nouă: alt nume, altă poveste și alt model 3D (src/scene/factories).
+ */
+export const SECTOR_FACTORIES: readonly NameSet['factories'][] = [
+  // 1 · Abandoned Asteroid
+  NAME_SETS[NAME_SET].factories,
+  // 2 · Frost Belt: gheață, aburi și aurore
+  [
+    { name: 'Ice Drill', lore: "The Ice Drill bores through the belt's frozen crust and hauls up its oldest, bluest ice." },
+    { name: 'Thermal Melter', lore: "The Thermal Melter floods the Drill's ice with heat and turns it back into water." },
+    { name: 'Cryo Distillery', lore: "The Cryo Distillery splits the Melter's water and chills it into liquid fuel." },
+    { name: 'Frostfire Reactor', lore: "The Frostfire Reactor burns the Distillery's fuel with a flame that is cold to the touch." },
+    { name: 'Aurora Spire', lore: "The Aurora Spire lifts the Reactor's flame into the sky and weaves it into ribbons of light." },
+    { name: 'Crystal Lattice', lore: "The Crystal Lattice freezes the Spire's ribbons into crystals that never lose their charge." },
+    { name: 'Winter Star', lore: "The Winter Star woke when the Lattice's crystals rang together: a sun that shines without heat." },
+    { name: 'Glacier Gate', lore: "The Glacier Gate opens in the Winter Star's light, an arch of ice with another sky behind it." },
+  ],
+  // 3 · Iron Moon: oțel, magneți și mașini grele
+  [
+    { name: 'Scrap Crusher', lore: "The Scrap Crusher grinds the moon's rusted plains into clean iron." },
+    { name: 'Arc Furnace', lore: "The Arc Furnace melts the Crusher's iron with bolts of lightning." },
+    { name: 'Rolling Mill', lore: "The Rolling Mill presses the Furnace's steel into long, glowing plates." },
+    { name: 'Turbine Hall', lore: "The Turbine Hall spins blades cut from the Mill's plates and powers half the moon." },
+    { name: 'Magnet Tower', lore: "The Magnet Tower feeds on the Hall's current and pulls charged dust out of Ferrum's storms." },
+    { name: 'Gyro Engine', lore: "The Gyro Engine spins the Tower's dust into rings that never slow down." },
+    { name: 'Fusion Anvil', lore: "The Fusion Anvil hammers the Engine's rings together until their atoms give way." },
+    { name: 'Titan Railgate', lore: "The Titan Railgate fires the Anvil's energy through a ring of iron, straight across space." },
+  ],
+  // 4 · Crimson Nebula: lavă, obsidian și rubin
+  [
+    { name: 'Magma Well', lore: 'The Magma Well reaches into the glowing cracks and draws up liquid fire.' },
+    { name: 'Ember Kiln', lore: "The Ember Kiln bakes the Well's fire into bricks that stay hot for a century." },
+    { name: 'Crimson Alembic', lore: "The Crimson Alembic drips the Kiln's heat through red glass until only light is left." },
+    { name: 'Nebula Burner', lore: "The Nebula Burner feeds the Alembic's light with gas drawn from the red sky." },
+    { name: 'Obsidian Spire', lore: "The Obsidian Spire catches the Burner's sparks and sharpens them on its black edges." },
+    { name: 'Ruby Prism', lore: "The Ruby Prism splits the Spire's sparks into beams that charge one another." },
+    { name: 'Phoenix Nest', lore: "In the Phoenix Nest, the Prism's beams burn out and are reborn, brighter every time." },
+    { name: 'Inferno Gate', lore: "The Inferno Gate stands in the Phoenix's fire and opens a road through the nebula's heart." },
+  ],
+  // 5 · Galactic Rim: aur, comete și temple
+  [
+    { name: 'Golden Quarry', lore: "The Golden Quarry follows the bright veins and cuts out the rim's living gold." },
+    { name: 'Sun Mirror', lore: "The Sun Mirror melts the Quarry's gold with light gathered from the whole galaxy." },
+    { name: 'Stardust Loom', lore: "The Stardust Loom spins the Mirror's molten gold into threads of stardust." },
+    { name: 'Comet Forge', lore: "The Comet Forge ties the Loom's threads to passing comets and sets them alight." },
+    { name: 'Celestial Obelisk', lore: "The Celestial Obelisk calls the Forge's comets into a slow procession around its peak." },
+    { name: 'Astral Archive', lore: "The Astral Archive writes the Obelisk's orbits into cubes of light, so nothing is forgotten." },
+    { name: 'Pulsar Throne', lore: 'The Pulsar Throne reads the Archive and beats in time with every star on the rim.' },
+    { name: 'Eternity Gate', lore: "The Eternity Gate opens on the Throne's pulse and looks out beyond the galaxy." },
+  ],
+];
+
+/** Numele agenților, câte unul pentru fiecare clădire. Ei rămân aceiași în toate sectoarele; doar echipamentul se schimbă. */
+export const AGENT_NAMES: Record<Owner, string> = {
+  f1: 'Bolt',
+  f2: 'Flare',
+  f3: 'Drip',
+  f4: 'Fuse',
+  f5: 'Orbit',
+  f6: 'Qubit',
+  f7: 'Nova',
+  f8: 'Echo',
+  core: 'Atlas',
+};

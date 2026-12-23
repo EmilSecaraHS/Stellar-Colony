@@ -1,4 +1,6 @@
+import { AGENT_SECONDS } from '../data/balance';
 import type { KeyValueStorage } from '../platform/storage';
+import { runAgents } from './agents';
 import { away, createInitialState, sellGathered, step, type GameState, type Tasks } from './engine';
 import { Decimal } from './numbers';
 import { OutdatedSaveError, parseSave, serializeSave, type SaveData } from './save';
@@ -73,6 +75,8 @@ export async function loadSession(storage: KeyValueStorage, now: () => number = 
   let pendingAway: AwayReport | null = null;
   let pendingEarned = new Decimal(0);
   let pendingWrite: Promise<boolean> = Promise.resolve(true);
+  /** Timpul adunat de la ultima tură a agenților. */
+  let agentTime = 0;
 
   function returnFromAway(seconds: number) {
     const gathering = away(state, seconds);
@@ -92,8 +96,11 @@ export async function loadSession(storage: KeyValueStorage, now: () => number = 
     }
     const tasks: Tasks = {};
     for (let left = seconds; left > 0; left -= MAX_STEP_SECONDS) {
-      const result = step(state, Math.min(left, MAX_STEP_SECONDS));
+      const slice = Math.min(left, MAX_STEP_SECONDS);
+      const result = step(state, slice);
       state = result.state;
+      // Agenții lucrează doar cât jocul e deschis; în absență, nucleul doar strânge.
+      for (agentTime += slice; agentTime >= AGENT_SECONDS; agentTime -= AGENT_SECONDS) state = runAgents(state);
       pendingEarned = pendingEarned.plus(result.earned);
       for (const [owner, count] of Object.entries(result.tasks) as [keyof Tasks, number][]) {
         tasks[owner] = (tasks[owner] ?? 0) + count;

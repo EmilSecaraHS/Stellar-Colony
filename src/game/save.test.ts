@@ -70,6 +70,15 @@ describe('formatul salvării', () => {
     expect(loaded.harvested).toEqual([4, 0, 7]);
   });
 
+  it('păstrează agenții; o salvare de dinaintea lor nu are niciunul', () => {
+    const state: GameState = { ...sample(), agents: { f1: true, f2: false, core: true } };
+    const raw = serializeSave({ state, savedAt: START });
+    expect(parseSave(raw).state.agents).toEqual({ f1: true, f2: false, core: true });
+    const data = JSON.parse(raw);
+    delete data.state.agents;
+    expect(parseSave(JSON.stringify(data)).state.agents).toEqual({});
+  });
+
   it('o fabrică lipsă din salvare primește valorile de pornire', () => {
     const data = JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
     delete data.state.levels.f6;
@@ -88,6 +97,9 @@ describe('formatul salvării', () => {
     ['același meteorit de două ori', withState({ antenna: true, harvested: [2, 2] })],
     ['meteorit inexistent', withState({ antenna: true, harvested: [99] })],
     ['antenă care nu e da/nu', withState({ antenna: 'yes' })],
+    ['agent la o fabrică blocată', withState({ agents: { f8: true } })],
+    ['agent inexistent', withState({ agents: { f99: true } })],
+    ['agent care nu e pornit sau oprit', withState({ agents: { f1: 'yes' } })],
     ['fără oră', JSON.stringify({ ...valid(), savedAt: null })],
     ['sumă negativă', withState({ energy: '-5' })],
     ['sumă NaN', withState({ stock: 'NaN' })],

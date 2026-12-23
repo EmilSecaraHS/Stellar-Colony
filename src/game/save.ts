@@ -47,6 +47,7 @@ export function serializeSave({ state, savedAt }: SaveData): string {
       revenue: state.revenue,
       sector: state.sector,
       antenna: state.antenna,
+      agents: state.agents,
       harvested: state.harvested,
       unseen: state.unseen,
     },
@@ -101,6 +102,19 @@ function parseUnseen(value: unknown, state: GameState): UnitId[] {
   return [...new Set(value as UnitId[])];
 }
 
+/** Agenții angajați; o salvare de dinaintea lor nu are niciunul. Doar o clădire deblocată poate avea agent. */
+function parseAgents(value: unknown, state: GameState): GameState['agents'] {
+  if (value === undefined) return {};
+  if (!isObject(value)) throw new Error('agenți invalizi');
+  const agents: GameState['agents'] = {};
+  for (const [key, working] of Object.entries(value)) {
+    const owner = OWNERS.find((item) => item === key);
+    if (!owner || typeof working !== 'boolean' || state.levels[owner] === 0) throw new Error('agent invalid');
+    agents[owner] = working;
+  }
+  return agents;
+}
+
 /** Meteoriții culeși: locuri diferite, între 0 și numărul meteoriților sectorului. */
 function parseHarvested(value: unknown, state: GameState): number[] {
   if (value === undefined) return [];
@@ -142,6 +156,7 @@ export function parseSave(raw: string): SaveData {
   };
   if ('antenna' in state && typeof state.antenna !== 'boolean') throw new Error('antenă invalidă');
   parsed.antenna = state.antenna === true;
+  parsed.agents = parseAgents(state.agents, parsed);
   parsed.harvested = parseHarvested(state.harvested, parsed);
   return { savedAt, state: { ...parsed, unseen: parseUnseen(state.unseen, parsed) } };
 }

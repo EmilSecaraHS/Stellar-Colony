@@ -51,6 +51,8 @@ export interface GameState {
   sector: number;
   /** Antena sectorului curent e construită: a început culesul meteoriților. */
   antenna: boolean;
+  /** Agenții angajați (vezi agents.ts): true = lucrează, false = opriți de jucător. Un agent neangajat lipsește. */
+  agents: Partial<Record<Owner, boolean>>;
   /** Meteoriții culeși în sectorul curent, după locul lor pe hartă (0 … numărul lor − 1). */
   harvested: number[];
   /**
@@ -80,6 +82,7 @@ export function createInitialState(): GameState {
     revenue: 0,
     sector: 0,
     antenna: false,
+    agents: {},
     harvested: [],
     // A doua fabrică e disponibilă de la început: are punctul roșu până o deschide jucătorul.
     unseen: [FACTORIES[1].id],

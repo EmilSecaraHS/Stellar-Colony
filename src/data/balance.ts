@@ -85,3 +85,15 @@ export const CORE = {
   /** Depozitul ține cât eliberează nucleul în atâtea secunde (o oră). */
   storageSeconds: 3600,
 } as const;
+
+// ---------- agenții ----------
+
+/** Un agent costă de atâtea ori prețul nivelului de referință al clădirii lui (cam cât deblocarea fabricii următoare). */
+export const AGENT_FACTOR = 10;
+export const AGENT_LEVEL = 10;
+/** La câte secunde ia un agent o decizie: cel mult un nivel cumpărat. */
+export const AGENT_SECONDS = 0.5;
+/** Agentul nu cumpără niveluri care se amortizează în mai mult de atâtea secunde: banii rămân pentru perkuri și deblocări. */
+export const AGENT_PAYBACK = 60;
+/** Un nivel care costă cel mult atâta din balanță e mărunțiș: agentul îl cumpără oricând. */
+export const AGENT_POCKET = 0.01;
