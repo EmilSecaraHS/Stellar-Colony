@@ -1,4 +1,5 @@
 import Slider from '@react-native-community/slider';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { CAMERA_TILT_DEG, CUSTOM_TILT_MAX, CUSTOM_TILT_MIN } from '../data/config';
 import type { ViewMode, ViewSettings } from '../scene/ColonyScene';
@@ -12,6 +13,8 @@ interface SettingsPanelProps {
   onView: (view: ViewSettings) => void;
   onResetCamera: () => void;
   onClose: () => void;
+  /** Ce mai apare la capătul panoului. */
+  children?: ReactNode;
 }
 
 const MODES: { mode: ViewMode; title: string; text: string }[] = [
@@ -21,7 +24,7 @@ const MODES: { mode: ViewMode; title: string; text: string }[] = [
 ];
 
 /** Setările jocului: modul camerei (View mode) și readucerea ei la privirea de la pornire. */
-export function SettingsPanel({ view, onView, onResetCamera, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ view, onView, onResetCamera, onClose, children }: SettingsPanelProps) {
   return (
     <Sheet icon={<SettingsIcon size={26} color={C.amber} />} title="Settings" onClose={onClose}>
       <SectionHead>View mode</SectionHead>
@@ -73,6 +76,8 @@ export function SettingsPanel({ view, onView, onResetCamera, onClose }: Settings
       <Pressable onPress={onResetCamera} accessibilityRole="button" style={({ pressed }) => [styles.reset, pressed && styles.resetPressed]}>
         <Txt style={styles.resetText}>Reset camera</Txt>
       </Pressable>
+
+      {children}
     </Sheet>
   );
 }

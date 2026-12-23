@@ -86,6 +86,16 @@ export const PerksIcon = (props: IconProps) => (
   </Icon>
 );
 
+/** Agenții: un cap de robot cu antenă. */
+export const AgentsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Rect x="4.5" y="8" width="15" height="11.5" rx="3.5" />
+    <Path d="M12 8V4.5M2 12.5v3M22 12.5v3" />
+    <Path d="M9 12.8v1.6M15 12.8v1.6" strokeWidth={2.8} />
+    <Circle cx="12" cy="3.5" r="1.2" fill="currentColor" />
+  </Icon>
+);
+
 /** Viteza: un fulger. */
 export const SpeedIcon = (props: IconProps) => (
   <Icon {...props}>

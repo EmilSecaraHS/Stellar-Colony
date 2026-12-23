@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# unelte de lucru, doar pe calculatorul acesta (vezi src/platform/localTools.ts)
+/src/local/

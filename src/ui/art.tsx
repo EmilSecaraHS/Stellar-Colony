@@ -1,0 +1,93 @@
+// Ilustrația fiecărei unități, pentru meniuri. Sectorul 1, nucleul și Antena sunt desenate în SVG; fabricile
+// sectoarelor 2–5 sunt poze ale modelelor 3D, făcute cu `node scripts/portraits.mjs` (vezi README).
+import type { FC } from 'react';
+import { Image, type ImageSourcePropType } from 'react-native';
+import type { SvgProps } from 'react-native-svg';
+import AntennaArt from '../assets/factories/antenna.svg';
+import CoreArt from '../assets/factories/core.svg';
+import F1Art from '../assets/factories/f1.svg';
+import F2Art from '../assets/factories/f2.svg';
+import F3Art from '../assets/factories/f3.svg';
+import F4Art from '../assets/factories/f4.svg';
+import F5Art from '../assets/factories/f5.svg';
+import F6Art from '../assets/factories/f6.svg';
+import F7Art from '../assets/factories/f7.svg';
+import F8Art from '../assets/factories/f8.svg';
+import MeteoriteArt from '../assets/factories/meteorite.svg';
+import PortalArt from '../assets/factories/portal.svg';
+import type { FactoryId } from '../data/balance';
+import type { UnitId } from '../game/engine';
+
+export type Art = FC<Pick<SvgProps, 'width' | 'height'>>;
+
+const DRAWN: Record<UnitId, Art> = {
+  f1: F1Art,
+  f2: F2Art,
+  f3: F3Art,
+  f4: F4Art,
+  f5: F5Art,
+  f6: F6Art,
+  f7: F7Art,
+  f8: F8Art,
+  core: CoreArt,
+  antenna: AntennaArt,
+};
+
+/** O poză, folosită la fel ca un desen SVG. */
+const photo = (source: ImageSourcePropType): Art =>
+  function Photo({ width, height }) {
+    return <Image source={source} style={{ width: Number(width), height: Number(height) }} resizeMode="contain" />;
+  };
+
+/** Sectoarele 2–5. Metro cere ca fiecare fișier să fie scris întreg aici. */
+const PHOTOS: readonly Record<FactoryId, Art>[] = [
+  {
+    f1: photo(require('../assets/factories/sector-2/f1.png')),
+    f2: photo(require('../assets/factories/sector-2/f2.png')),
+    f3: photo(require('../assets/factories/sector-2/f3.png')),
+    f4: photo(require('../assets/factories/sector-2/f4.png')),
+    f5: photo(require('../assets/factories/sector-2/f5.png')),
+    f6: photo(require('../assets/factories/sector-2/f6.png')),
+    f7: photo(require('../assets/factories/sector-2/f7.png')),
+    f8: photo(require('../assets/factories/sector-2/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-3/f1.png')),
+    f2: photo(require('../assets/factories/sector-3/f2.png')),
+    f3: photo(require('../assets/factories/sector-3/f3.png')),
+    f4: photo(require('../assets/factories/sector-3/f4.png')),
+    f5: photo(require('../assets/factories/sector-3/f5.png')),
+    f6: photo(require('../assets/factories/sector-3/f6.png')),
+    f7: photo(require('../assets/factories/sector-3/f7.png')),
+    f8: photo(require('../assets/factories/sector-3/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-4/f1.png')),
+    f2: photo(require('../assets/factories/sector-4/f2.png')),
+    f3: photo(require('../assets/factories/sector-4/f3.png')),
+    f4: photo(require('../assets/factories/sector-4/f4.png')),
+    f5: photo(require('../assets/factories/sector-4/f5.png')),
+    f6: photo(require('../assets/factories/sector-4/f6.png')),
+    f7: photo(require('../assets/factories/sector-4/f7.png')),
+    f8: photo(require('../assets/factories/sector-4/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-5/f1.png')),
+    f2: photo(require('../assets/factories/sector-5/f2.png')),
+    f3: photo(require('../assets/factories/sector-5/f3.png')),
+    f4: photo(require('../assets/factories/sector-5/f4.png')),
+    f5: photo(require('../assets/factories/sector-5/f5.png')),
+    f6: photo(require('../assets/factories/sector-5/f6.png')),
+    f7: photo(require('../assets/factories/sector-5/f7.png')),
+    f8: photo(require('../assets/factories/sector-5/f8.png')),
+  },
+];
+
+/** Ilustrația unei unități în sectorul dat (de la 0). */
+export function artOf(unit: UnitId, sector: number): Art {
+  const photos = unit === 'core' || unit === 'antenna' ? undefined : PHOTOS[sector - 1]?.[unit];
+  return photos ?? DRAWN[unit];
+}
+
+export const METEORITE_ART: Art = MeteoriteArt;
+export const PORTAL_ART: Art = PortalArt;

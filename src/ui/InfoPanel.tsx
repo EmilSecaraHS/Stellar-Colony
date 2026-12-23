@@ -1,7 +1,8 @@
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ANTENNA, OWNERS, perSecond, perTask, taskTime, type GameState, type UnitId } from '../game/engine';
 import { NewDot, Thumb } from './decor';
-import { ART, nameOf } from './factories';
+import { artOf } from './art';
+import { nameOf } from './factories';
 import { formatAmount, formatRate, formatSeconds } from './format';
 import { LockIcon } from './icons';
 import { Modal, Overlay } from './panels';
@@ -26,6 +27,7 @@ const useColumns = () => {
 
 interface RowProps {
   unit: UnitId;
+  sector: number;
   fresh: boolean;
   locked: boolean;
   status: string;
@@ -33,20 +35,20 @@ interface RowProps {
   onPress: () => void;
 }
 
-function Row({ unit, fresh, locked, status, values, onPress }: RowProps) {
+function Row({ unit, sector, fresh, locked, status, values, onPress }: RowProps) {
   const cols = useColumns();
   const labels = ['Time per task', 'Production per task', 'Production per second'];
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${nameOf(unit)}, ${status}, ${values.map((value, i) => `${labels[i]}: ${value}`).join(', ')}`}
+      accessibilityLabel={`${nameOf(unit, sector)}, ${status}, ${values.map((value, i) => `${labels[i]}: ${value}`).join(', ')}`}
       style={({ pressed }) => [styles.row, { gap: cols.gap }, pressed && styles.rowPressed]}
     >
-      <Thumb art={ART[unit]} size={cols.thumb} radius={8} dimmed={locked} />
+      <Thumb art={artOf(unit, sector)} size={cols.thumb} radius={8} dimmed={locked} />
       <View style={styles.name}>
         <View style={styles.nameLine}>
-          <Txt style={styles.nameText}>{nameOf(unit)}</Txt>
+          <Txt style={styles.nameText}>{nameOf(unit, sector)}</Txt>
           {fresh && <NewDot />}
         </View>
         <View style={styles.status}>
@@ -86,6 +88,7 @@ export function InfoPanel({ state, onPick, onClose }: InfoPanelProps) {
               <Row
                 key={owner}
                 unit={owner}
+                sector={state.sector}
                 fresh={state.unseen.includes(owner)}
                 locked={locked}
                 status={locked ? 'Locked' : `Lv ${level}`}
@@ -97,6 +100,7 @@ export function InfoPanel({ state, onPick, onClose }: InfoPanelProps) {
           {/* Antena nu produce: găsește meteoriții. */}
           <Row
             unit={ANTENNA}
+            sector={state.sector}
             fresh={state.unseen.includes(ANTENNA)}
             locked={!state.antenna}
             status={state.antenna ? 'Online' : 'Locked'}

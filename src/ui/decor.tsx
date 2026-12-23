@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useId, type ReactNode } from 'rea
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import type { Art } from './factories';
+import type { Art } from './art';
 import { C } from './theme';
 
 /** Fundalul miniaturilor: `radial-gradient(circle at 50% 60%, #1d2440, #0b0f1c)`. */

@@ -7,6 +7,7 @@ import {
   chapterCount,
   chapterMeteorites,
   chapterOf,
+  chapterSector,
   chapterState,
   missionProgress,
   perkTargetOf,
@@ -15,7 +16,8 @@ import {
   type Progress,
 } from '../game/missions';
 import { Bar, Thumb } from './decor';
-import { ART, METEORITE_ART, nameOf, type Art } from './factories';
+import { artOf, METEORITE_ART, type Art } from './art';
+import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
 import { CheckIcon, EnergyIcon, LockIcon, MissionsIcon } from './icons';
 import { SectionHead, Sheet } from './panels';
@@ -90,17 +92,19 @@ function Row({ icon, title, progress, value, onPress }: RowProps) {
 /** Fără ilustrație: doar fundalul miniaturii, sub iconița de energie. */
 const EmptyArt: Art = () => null;
 
-const art = (unit: UnitId): RowIcon => ({ art: ART[unit] });
+const art = (unit: UnitId, sector: number): RowIcon => ({ art: artOf(unit, sector) });
 
 function missionRow(state: GameState, mission: Mission, chapter: Chapter, props: MissionsPanelProps, key: number) {
   const progress = missionProgress(state, mission, chapter);
+  // Un capitol trecut arată fabricile sectorului lui, nu pe cele de acum.
+  const sector = chapterSector(chapter);
   switch (mission.kind) {
     case 'unlock':
       return (
         <Row
           key={key}
-          icon={art(mission.unit)}
-          title={`Unlock ${nameOf(mission.unit)}`}
+          icon={art(mission.unit, sector)}
+          title={`Unlock ${nameOf(mission.unit, sector)}`}
           progress={progress}
           value={`${formatAmount(state.energy)} / ${formatAmount(levelCost(mission.unit, 0))}`}
           onPress={() => props.onUnit(mission.unit)}
@@ -110,8 +114,8 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
       return (
         <Row
           key={key}
-          icon={art(mission.unit)}
-          title={`${nameOf(mission.unit)} to level ${mission.level}`}
+          icon={art(mission.unit, sector)}
+          title={`${nameOf(mission.unit, sector)} to level ${mission.level}`}
           progress={progress}
           value={`Lv ${state.levels[mission.unit]}/${mission.level}`}
           onPress={() => props.onUnit(mission.unit)}
@@ -133,8 +137,8 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
       return (
         <Row
           key={key}
-          icon={art(ANTENNA)}
-          title={`Build the ${nameOf(ANTENNA)}`}
+          icon={art(ANTENNA, sector)}
+          title={`Build the ${nameOf(ANTENNA, sector)}`}
           progress={progress}
           value={`${formatAmount(state.energy)} / ${formatAmount(antennaCost(state))}`}
           onPress={progress.status === 'active' ? () => props.onUnit(ANTENNA) : undefined}
@@ -154,23 +158,23 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
   }
 }
 
-function upgradeTitle(upgrade: ChapterUpgrade) {
+function upgradeTitle(upgrade: ChapterUpgrade, sector: number) {
   const value = `×${upgradeValue(upgrade)}`;
   switch (upgrade.kind) {
     case 'multiplier':
-      return `${nameOf(upgrade.owner)} output ${value}`;
+      return `${nameOf(upgrade.owner, sector)} output ${value}`;
     case 'speed':
-      return `${nameOf(upgrade.owner)} speed ${value}`;
+      return `${nameOf(upgrade.owner, sector)} speed ${value}`;
     case 'storage':
-      return `${nameOf(CORE.id)} storage ${value}`;
+      return `${nameOf(CORE.id, sector)} storage ${value}`;
     case 'revenue':
       return `Network output ${value}`;
   }
 }
 
-function upgradeIcon(upgrade: ChapterUpgrade): RowIcon {
+function upgradeIcon(upgrade: ChapterUpgrade, sector: number): RowIcon {
   if (upgrade.kind === 'revenue') return 'energy';
-  return art(upgrade.kind === 'storage' ? CORE.id : upgrade.owner);
+  return art(upgrade.kind === 'storage' ? CORE.id : upgrade.owner, sector);
 }
 
 /**
@@ -224,8 +228,8 @@ export function MissionsPanel(props: MissionsPanelProps) {
               return (
                 <Row
                   key={i}
-                  icon={upgradeIcon(upgrade)}
-                  title={upgradeTitle(upgrade)}
+                  icon={upgradeIcon(upgrade, chapterSector(chapter))}
+                  title={upgradeTitle(upgrade, chapterSector(chapter))}
                   progress={upgradeProgress(state, upgrade)}
                   value={offer ? `${formatAmount(state.energy)} / ${formatAmount(offer.cost)}` : undefined}
                   onPress={onPerks}

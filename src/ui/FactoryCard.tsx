@@ -14,6 +14,7 @@ import {
   taskTime,
   type GameState,
 } from '../game/engine';
+import { AgentRow } from './agents';
 import { AnchoredCard } from './AnchoredCard';
 import { BuyButton, BuyText, buyEnergy, CardBar, CardTitle } from './cardParts';
 import { nameOf } from './factories';
@@ -41,6 +42,8 @@ export function FactoryCard({ owner, state, anchor, bounds, onAct, onClose }: Fa
   // Fabrica următoare arată cum va lucra la nivelul 1; cele de după ea își țin valorile ascunse.
   const hidden = !isAvailable(state, owner);
   const previous = previousFactory(owner);
+  const name = nameOf(owner, state.sector);
+  const previousName = previous && nameOf(previous, state.sector);
   const shown = locked ? { ...state, levels: { ...state.levels, [owner]: 1 } } : state;
   const stars = starsAt(level);
   const next = nextMilestone(level);
@@ -68,8 +71,8 @@ export function FactoryCard({ owner, state, anchor, bounds, onAct, onClose }: Fa
   );
 
   return (
-    <AnchoredCard anchor={anchor} bounds={bounds} label={nameOf(owner)} onClose={onClose}>
-      <CardTitle level={locked ? 'Locked' : `Level ${level}`} name={nameOf(owner)} fresh={fresh} />
+    <AnchoredCard anchor={anchor} bounds={bounds} label={name} onClose={onClose}>
+      <CardTitle level={locked ? 'Locked' : `Level ${level}`} name={name} fresh={fresh} />
       <View style={styles.stars} accessibilityLabel={`${stars} of ${MILESTONES.length} stars`}>
         {MILESTONES.map((milestone, i) => (
           <StarIcon key={milestone.level} size={18} filled={i < stars} color={i < stars ? C.star : C.starOff} />
@@ -99,8 +102,8 @@ export function FactoryCard({ owner, state, anchor, bounds, onAct, onClose }: Fa
         disabled={cost === null}
         label={
           cost === null
-            ? hidden && previous
-              ? `Unlock ${nameOf(previous)} first`
+            ? hidden && previousName
+              ? `Unlock ${previousName} first`
               : 'Max level'
             : `${locked ? 'Unlock' : `Upgrade to level ${level + 1}`} for ${formatAmount(cost)}`
         }
@@ -111,7 +114,7 @@ export function FactoryCard({ owner, state, anchor, bounds, onAct, onClose }: Fa
       >
         {cost === null ? (
           <BuyText ready={false} note={hidden && previous !== null}>
-            {hidden && previous ? `Unlock ${nameOf(previous)} first` : 'Max level'}
+            {hidden && previousName ? `Unlock ${previousName} first` : 'Max level'}
           </BuyText>
         ) : (
           <>
@@ -121,6 +124,7 @@ export function FactoryCard({ owner, state, anchor, bounds, onAct, onClose }: Fa
           </>
         )}
       </BuyButton>
+      <AgentRow owner={owner} state={state} onAct={onAct} />
     </AnchoredCard>
   );
 }

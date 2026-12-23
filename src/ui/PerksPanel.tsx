@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CORE, FACTORIES, type Owner } from '../data/balance';
 import { buyPerk, canBuyPerk, isPerkLocked, perkOffer, perkTotal, type GameState, type PerkTarget } from '../game/engine';
 import { Thumb } from './decor';
-import { ART, nameOf } from './factories';
+import { artOf } from './art';
+import { nameOf } from './factories';
 import { formatAmount, formatMultiplier } from './format';
 import { EnergyIcon, PerksIcon } from './icons';
 import { Sheet } from './panels';
@@ -16,17 +17,15 @@ interface PerkRow {
 
 interface PerkGroup {
   key: string;
-  title: string;
-  /** Clădirea grupului, pentru imagine; rețeaua nu are una. */
+  /** Clădirea grupului, pentru nume și imagine; rețeaua nu are una. */
   owner?: Owner;
   rows: PerkRow[];
 }
 
 export const PERK_GROUPS: PerkGroup[] = [
-  { key: 'network', title: 'Colony network', rows: [{ label: 'Network output', target: { kind: 'revenue' } }] },
+  { key: 'network', rows: [{ label: 'Network output', target: { kind: 'revenue' } }] },
   {
     key: CORE.id,
-    title: nameOf(CORE.id),
     owner: CORE.id,
     rows: [
       { label: 'Output per interval', target: { kind: 'multiplier', owner: CORE.id } },
@@ -35,7 +34,6 @@ export const PERK_GROUPS: PerkGroup[] = [
   },
   ...FACTORIES.map((factory) => ({
     key: factory.id,
-    title: nameOf(factory.id),
     owner: factory.id,
     rows: [
       { label: 'Output per cycle', target: { kind: 'multiplier', owner: factory.id } as const },
@@ -63,14 +61,14 @@ export function PerksPanel({ state, onAct, onClose }: PerksPanelProps) {
           <View key={group.key} style={[styles.group, locked && styles.groupLocked]}>
             <View style={styles.head}>
               {group.owner ? (
-                <Thumb art={ART[group.owner]} size={30} />
+                <Thumb art={artOf(group.owner, state.sector)} size={30} />
               ) : (
                 <View style={styles.network}>
                   <EnergyIcon size={18} color={C.amber} />
                 </View>
               )}
               <Txt style={styles.headText} accessibilityRole="header">
-                {group.title}
+                {group.owner ? nameOf(group.owner, state.sector) : 'Colony network'}
               </Txt>
             </View>
             {group.rows.map((row, i) => {

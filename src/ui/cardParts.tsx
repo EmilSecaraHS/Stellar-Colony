@@ -57,6 +57,12 @@ interface BuyButtonProps {
  */
 const IMMEDIATE_PRESS_IN = (Platform.OS === 'web' ? { delayPressIn: 0 } : {}) as object;
 
+/**
+ * Butonul ținut apăsat trebuie să rămână apăsat. În browserul telefonului, după o jumătate de secundă vine
+ * meniul contextual, care ar opri apăsarea; un `onLongPress`, chiar gol, îl anulează. Pe telefon nu schimbă nimic.
+ */
+const keepPressed = () => {};
+
 /** Butonul de cumpărare din card. */
 export function BuyButton({ ready, disabled, label, onPress, onPressIn, onPressOut, children }: BuyButtonProps) {
   return (
@@ -69,6 +75,7 @@ export function BuyButton({ ready, disabled, label, onPress, onPressIn, onPressO
       onPressIn={onPressIn}
       {...IMMEDIATE_PRESS_IN}
       onPressOut={onPressOut}
+      onLongPress={onPressIn && keepPressed}
       style={({ pressed }) => [styles.buy, !ready || disabled ? styles.buyOff : pressed && styles.buyPressed]}
     >
       {children}

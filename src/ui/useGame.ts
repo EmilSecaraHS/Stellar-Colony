@@ -3,7 +3,7 @@ import type { GameState, Tasks } from '../game/engine';
 import type { Decimal } from '../game/numbers';
 import { loadSession, type AwayReport, type GameSession, type LoadStatus } from '../game/session';
 import { watchVisibility } from '../platform/lifecycle';
-import { deviceStorage } from '../platform/storage';
+import type { KeyValueStorage } from '../platform/storage';
 
 /** Primește, la fiecare actualizare, ciclurile terminate și energia eliberată de nucleu. */
 export type TasksListener = (tasks: Tasks, earned: Decimal) => void;
@@ -28,8 +28,11 @@ export interface Game {
   onTasks: (listener: TasksListener) => () => void;
 }
 
-/** Încarcă jocul și îl ține la zi. Întoarce null până la finalul încărcării. */
-export function useGame(): Game | null {
+/**
+ * Încarcă jocul din `storage` și îl ține la zi. Întoarce null până la finalul încărcării (și cât `storage` e null).
+ * Dacă se schimbă stocarea, jocul se încarcă din cea nouă.
+ */
+export function useGame(storage: KeyValueStorage | null): Game | null {
   const sessionRef = useRef<GameSession | null>(null);
   const listeners = useRef(new Set<TasksListener>());
   const [state, setState] = useState<GameState | null>(null);
@@ -40,10 +43,11 @@ export function useGame(): Game | null {
   stateRef.current = state;
 
   useEffect(() => {
+    if (!storage) return;
     let cancelled = false;
     let stop = () => {};
 
-    loadSession(deviceStorage).then((session) => {
+    loadSession(storage).then((session) => {
       if (cancelled) return;
       sessionRef.current = session;
       const save = () => session.save().then((saved) => setSaveFailed(!saved));
@@ -71,6 +75,7 @@ export function useGame(): Game | null {
       };
 
       setStatus(session.status);
+      setAway(null);
       tick();
       save();
     });
@@ -79,7 +84,7 @@ export function useGame(): Game | null {
       cancelled = true;
       stop();
     };
-  }, []);
+  }, [storage]);
 
   const onTasks = useCallback((listener: TasksListener) => {
     listeners.current.add(listener);

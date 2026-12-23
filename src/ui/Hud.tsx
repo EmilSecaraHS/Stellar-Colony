@@ -17,7 +17,8 @@ import {
 } from '../game/engine';
 import { chapterCount, chapterOf } from '../game/missions';
 import { Bar, Glow, NewDot, Thumb } from './decor';
-import { ART, nameOf } from './factories';
+import { artOf } from './art';
+import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
 import { EnergyIcon, InfoIcon, MissionsIcon, SettingsIcon } from './icons';
 import { C, body, display } from './theme';
@@ -149,10 +150,10 @@ export function Hud({ state, onInfo, onMissions, onSettings, onSectors, onObject
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.pick, affordable && styles.pickReady, pressed && styles.pressed]}
               >
-                <Thumb art={ART[pick.owner]} size={30} />
+                <Thumb art={artOf(pick.owner, state.sector)} size={30} />
                 <View style={styles.pickText}>
                   <Txt style={styles.pickName} numberOfLines={1}>
-                    {nameOf(pick.owner)}
+                    {nameOf(pick.owner, state.sector)}
                   </Txt>
                   <Txt style={styles.pickGoal} numberOfLines={1}>
                     {pick.target === 1 ? `Unlock · ${formatAmount(pick.cost)}` : `Lv ${level} → ${pick.target}`}

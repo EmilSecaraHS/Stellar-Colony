@@ -1,6 +1,8 @@
+// @refresh reset
+// (Doar în dezvoltare: după o modificare în cod, harta se reface cu totul. Altfel scena se închide și rămâne neagră.)
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureStateManager, useManualGesture, type TouchData } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
@@ -14,6 +16,7 @@ import {
   type GameState,
   type UnitId,
 } from '../game/engine';
+import { watchVisibility } from '../platform/lifecycle';
 import { ColonyScene, type SceneOverlay, type TouchPoint, type ViewSettings } from '../scene/ColonyScene';
 import { MAX_TOKENS } from '../scene/effects';
 import { LIGHT, nameOf } from './factories';
@@ -110,7 +113,7 @@ function UnitLabel({ unit, index, state, far, frame, onSize }: UnitLabelProps) {
         {!far && (
           <View style={styles.unitName}>
             {locked && <LockIcon size={11} color={C.textDim} />}
-            <Txt style={[styles.unitNameText, locked && styles.dim]}>{nameOf(unit)}</Txt>
+            <Txt style={[styles.unitNameText, locked && styles.dim]}>{nameOf(unit, state.sector)}</Txt>
           </View>
         )}
         {!locked && <Txt style={styles.unitLevel}>{antenna ? 'Online' : `Lv ${level}`}</Txt>}
@@ -171,7 +174,9 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
   const flowFrame = useSharedValue<number[]>(new Array(MAX_TOKENS * 3).fill(0));
   const chips = useRef<((chip: Chip | null) => void)[]>([]);
   const labelSizes = useRef(new Map<UnitId, { w: number; h: number }>());
-  const size = useRef({ width: 1, height: 1 });
+  const size = useRef<{ width: number; height: number } | null>(null);
+  /** Aplicația e pe ecran: altfel scena nu desenează. */
+  const active = useRef(true);
   const events = useRef({ onSelect, onTapEmpty, onPan });
   events.current = { onSelect, onTapEmpty, onPan };
   const latest = useRef({ state, selected, view });
@@ -212,18 +217,29 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
   const onContextCreate = useCallback(
     (gl: ExpoWebGLRenderingContext) => {
       sceneRef.current?.dispose();
-      const scene = new ColonyScene(gl, overlay, {
-        onSelect: (target, rect) => events.current.onSelect(target, rect),
-        onTapEmpty: () => events.current.onTapEmpty(),
-        onMove: () => events.current.onPan(),
-      });
+      const scene = new ColonyScene(
+        gl,
+        overlay,
+        {
+          onSelect: (target, rect) => events.current.onSelect(target, rect),
+          onTapEmpty: () => events.current.onTapEmpty(),
+          onMove: () => events.current.onPan(),
+        },
+        latest.current.state.sector,
+      );
       sceneRef.current = scene;
       for (const [unit, { w, h }] of labelSizes.current) scene.setLabelSize(unit, w, h);
       scene.setView(latest.current.view, false);
       scene.update(latest.current.state, latest.current.selected);
-      scene.resize(size.current.width, size.current.height);
+      if (size.current) scene.resize(size.current.width, size.current.height);
+      scene.setActive(active.current);
       // În dezvoltare, scena se poate inspecta din consolă (de exemplu pentru verificarea atingerilor).
-      if (__DEV__) (globalThis as unknown as { colonyScene?: ColonyScene }).colonyScene = scene;
+      if (__DEV__) {
+        const tools = globalThis as unknown as { colonyScene?: ColonyScene; colonyPortraits?: () => Promise<number> };
+        tools.colonyScene = scene;
+        // Pozele fabricilor pentru meniuri (vezi src/scene/portraits.ts); în jocul publicat, modulul lipsește.
+        if (Platform.OS === 'web') tools.colonyPortraits = () => (require('../scene/portraits') as typeof import('../scene/portraits')).takePortraits();
+      }
     },
     [overlay],
   );
@@ -235,6 +251,17 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
     },
     [],
   );
+
+  useEffect(() => {
+    const setActive = (on: boolean) => {
+      active.current = on;
+      sceneRef.current?.setActive(on);
+    };
+    return watchVisibility(
+      () => setActive(false),
+      () => setActive(true),
+    );
+  }, []);
 
   useEffect(() => {
     sceneRef.current?.update(state, selected);

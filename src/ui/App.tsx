@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACTORIES, type Owner } from '../data/balance';
 import { LEVELS } from '../data/config';
@@ -14,14 +14,18 @@ import {
   type GameState,
 } from '../game/engine';
 import type { LoadStatus } from '../game/session';
+import { watchBack } from '../platform/back';
+import { useLocalTools } from '../platform/localTools';
 import { deviceStorage } from '../platform/storage';
 import type { ViewSettings } from '../scene/ColonyScene';
+import { countHirableAgents } from './agents';
+import { AgentsPanel } from './AgentsPanel';
 import { ColonyView, type MapControl } from './ColonyView';
 import { FactoryCard } from './FactoryCard';
 import { loreOf, nameOf } from './factories';
 import { AntennaCard, MeteoriteCard } from './GoalCards';
 import { Hud } from './Hud';
-import { CloseIcon, CompassIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
+import { AgentsIcon, CloseIcon, CompassIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
 import { InfoPanel } from './InfoPanel';
 import { meteoriteSpots } from './mapLayout';
 import { MissionsPanel } from './MissionsPanel';
@@ -38,7 +42,7 @@ import { useGame } from './useGame';
 import { Warp, WARP_MS } from './Warp';
 import { WelcomeDialog } from './WelcomeDialog';
 
-type Panel = 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
+type Panel = 'agents' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
 
 interface OpenCard {
   target: TargetId;
@@ -95,7 +99,8 @@ function Loading() {
 }
 
 export function App() {
-  const game = useGame();
+  const tools = useLocalTools();
+  const game = useGame(tools.storage);
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -222,16 +227,16 @@ export function App() {
     seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal };
     if (!before) return;
     const fresh = [...unlocked].find((id) => !before.unlocked.has(id));
-    if (fresh) showToast(nameOf(fresh), loreOf(fresh));
+    if (fresh) showToast(nameOf(fresh, state.sector), loreOf(fresh, state.sector));
     if (state.antenna && !before.antenna && state.sector === before.sector) {
-      showToast(`${nameOf(ANTENNA)} online`, `${meteoriteCount(state)} meteorites fell around the colony. Harvest them all to open the portal.`);
+      showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony. Harvest them all to open the portal.`);
     }
     if (portal && !before.portal) {
       showToast('Portal open', `Tap the portal to travel to ${LEVELS[state.sector + 1].name}.`);
       void mapRef.current?.focus(PORTAL_ID);
     }
     if (state.sector > before.sector) {
-      showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `Every building now makes ×${2 ** state.sector}.`);
+      showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `The factories were rebuilt for this world, at the same levels. Every building now makes ×${2 ** state.sector}.`);
     }
   }, [state, showToast]);
 
@@ -262,11 +267,28 @@ export function App() {
   // Cardul se închide când se schimbă mărimea ecranului, fiindcă ținta nu mai e unde era.
   useEffect(() => setCard(null), [screen.width, screen.height]);
 
+  // Înapoi, pe Android: închide întâi ce e deschis peste hartă; altfel iese din joc.
+  const away = game?.away ?? null;
+  const dismissAway = game?.dismissAway;
+  useEffect(
+    () =>
+      watchBack(() => {
+        if (away) dismissAway?.();
+        else if (panel || card) closeAll();
+        else return false;
+        return true;
+      }),
+    [away, dismissAway, panel, card, closeAll],
+  );
+
   if (!game || !state || !view) return <Loading />;
+  const localGame = { state, act: game.act, save: game.save, closeAll, showToast };
+  const localMap = tools.map?.(localGame);
 
   const notSaving = game.status === 'readonly' || game.saveFailed;
   const notice = noticeClosed ? undefined : NOTICES[game.status];
   const affordablePerks = countAffordablePerks(state);
+  const hirableAgents = countHirableAgents(state);
   const cardProps = card && { state, anchor: card.anchor, bounds: card.bounds, onAct: game.act, onClose: closeCard };
   const openIndex = card ? meteoriteIndex(card.target) : null;
 
@@ -339,7 +361,9 @@ export function App() {
           </MapButton>
         </View>
 
-        {hint && (
+        {localMap}
+
+        {hint && !localMap && (
           <View style={styles.hint} pointerEvents="none">
             <Txt style={styles.hintText}>{view.mode === 'free' ? 'Two fingers: rotate · tilt · zoom' : 'Drag to move · twist or pinch to rotate and zoom'}</Txt>
           </View>
@@ -358,6 +382,20 @@ export function App() {
           <Txt style={styles.dockText}>Sectors</Txt>
         </Pressable>
         <Pressable
+          onPress={() => openPanel('agents')}
+          accessibilityRole="button"
+          accessibilityLabel={hirableAgents > 0 ? `Agents, ${hirableAgents} can be hired` : 'Agents'}
+          style={({ pressed }) => [styles.dockButton, pressed && styles.dockPressed]}
+        >
+          <AgentsIcon size={22} color={C.textDim} />
+          <Txt style={styles.dockText}>Agents</Txt>
+          {hirableAgents > 0 && (
+            <View style={styles.count}>
+              <Txt style={styles.countText}>{hirableAgents}</Txt>
+            </View>
+          )}
+        </Pressable>
+        <Pressable
           onPress={() => openPanel('perks')}
           accessibilityRole="button"
           accessibilityLabel={affordablePerks > 0 ? `Perks, ${affordablePerks} affordable` : 'Perks'}
@@ -373,12 +411,13 @@ export function App() {
         </Pressable>
       </View>
 
+      {panel === 'agents' && <AgentsPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'perks' && <PerksPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'info' && <InfoPanel state={state} onPick={focusAndOpen} onClose={closeAll} />}
       {panel === 'missions' && (
         <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onClose={closeAll} />
       )}
-      {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll} />}
+      {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll}>{tools.settings?.(localGame)}</SettingsPanel>}
       {panel === 'sectors' && <SectorMap state={state} onShowPortal={() => void focusAndOpen(PORTAL_ID)} onClose={closeAll} />}
 
       {warp && <Warp phase={warp} />}
@@ -388,8 +427,11 @@ export function App() {
   );
 }
 
+/** În browser: o apăsare lungă nu selectează nimic și nu deschide meniul telefonului peste joc. */
+const NO_SELECTION = (Platform.OS === 'web' ? { userSelect: 'none', WebkitTouchCallout: 'none' } : {}) as ViewStyle;
+
 const styles = StyleSheet.create({
-  app: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden', backgroundColor: C.space },
+  app: { ...NO_SELECTION, flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden', backgroundColor: C.space },
   loading: { alignItems: 'center', justifyContent: 'center' },
   loadingText: { ...display(16, 600), color: C.textDim },
   stage: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: C.space },

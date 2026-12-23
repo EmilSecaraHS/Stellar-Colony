@@ -39,10 +39,11 @@ export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardP
   const built = state.antenna;
   const available = isAntennaAvailable(state);
   const canBuy = canBuildAntenna(state);
-  const last = FACTORIES[FACTORIES.length - 1].id;
+  const last = nameOf(FACTORIES[FACTORIES.length - 1].id, state.sector);
+  const name = nameOf(ANTENNA, state.sector);
   return (
-    <AnchoredCard anchor={anchor} bounds={bounds} label={nameOf(ANTENNA)} onClose={onClose}>
-      <CardTitle level={built ? 'Online' : 'Locked'} name={nameOf(ANTENNA)} fresh={state.unseen.includes(ANTENNA)} />
+    <AnchoredCard anchor={anchor} bounds={bounds} label={name} onClose={onClose}>
+      <CardTitle level={built ? 'Online' : 'Locked'} name={name} fresh={state.unseen.includes(ANTENNA)} />
       <CardNote>{built ? 'Meteorites harvested' : `Finds ${meteoriteCount(state)} meteorites. Harvest them all to open the portal.`}</CardNote>
       {built ? (
         <HarvestBar state={state} />
@@ -50,7 +51,7 @@ export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardP
         <BuyButton
           ready={canBuy}
           disabled={!available}
-          label={available ? `Build for ${formatAmount(antennaCost(state))}` : `Unlock ${nameOf(last)} first`}
+          label={available ? `Build for ${formatAmount(antennaCost(state))}` : `Unlock ${last} first`}
           onPress={() => canBuy && onAct(buildAntenna)}
         >
           {available ? (
@@ -61,7 +62,7 @@ export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardP
             </>
           ) : (
             <BuyText ready={false} note>
-              Unlock {nameOf(last)} first
+              Unlock {last} first
             </BuyText>
           )}
         </BuyButton>
