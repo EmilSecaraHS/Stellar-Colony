@@ -46,30 +46,41 @@ npm run simulate
 npx expo-doctor
 ```
 
-`npm test` rulează testele logicii (motor, salvare, sesiune, misiuni, formatarea numerelor, harta, așezarea cardului, preferințe, geometria asteroidului), iar `npm run simulate` joacă sectoarele cu un jucător care cumpără optim și verifică ritmul (vezi „Ritmul” în `docs/DESIGN.md`).
+`npm test` rulează testele logicii (motor, salvare, sesiune, misiuni, formatarea numerelor, harta, așezarea cardului, preferințe, geometria asteroidului, mărimea suprafeței, înfățișarea sectoarelor, agenții), iar `npm run simulate` joacă sectoarele de două ori, cu un jucător care cumpără optim și cu unul relaxat, ajutat de agenți, și verifică ritmul (vezi „Ritmul” în `docs/DESIGN.md`).
 
 ## Unde e codul
 
 | Folder | Ce conține |
 |---|---|
-| `src/game/` | Logica jocului, copiată neschimbată din versiunea web: motorul, numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
-| `src/data/` | `config.ts` (camera, asteroidul, plăcile, sectoarele, capitolele, seturile de nume) și `balance.ts` (economia). Tot ce se reglează e aici, ca în versiunea web. |
-| `src/platform/` | Ce ține de telefon: `storage.ts` (AsyncStorage) și `lifecycle.ts` (fundal/revenire prin `AppState`). |
-| `src/scene/` | Scena 3D. `asteroid.ts`, `cameraRig.ts`, `world.ts`, `models.ts`, `effects.ts` sunt cele din versiunea web; `ColonyScene.ts` e adaptată la expo-gl; `textures.ts` + `raster.ts` + `jobs.ts` înlocuiesc texturile desenate pe canvas (vezi mai jos). |
+| `src/game/` | Logica jocului, aceeași ca în versiunea web: motorul, agenții (`agents.ts`), numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
+| `src/data/` | `config.ts` (camera, asteroidul, plăcile, sectoarele, capitolele, seturile de nume, fabricile fiecărui sector, numele agenților) și `balance.ts` (economia). Tot ce se reglează e aici, ca în versiunea web. |
+| `src/platform/` | Ce ține de telefon: `storage.ts` (AsyncStorage), `lifecycle.ts` (fundal/revenire prin `AppState`), `back.ts` (Înapoi pe Android) și `localTools.ts` (loc pentru unelte de lucru din `src/local/`, folder ignorat de git). |
+| `src/scene/` | Scena 3D. `asteroid.ts`, `cameraRig.ts`, `world.ts`, `models.ts`, `effects.ts` sunt cele din versiunea web; `ColonyScene.ts` e adaptată la expo-gl; `textures.ts` + `raster.ts` + `jobs.ts` înlocuiesc texturile desenate pe canvas (vezi mai jos). Cum arată fiecare sector e în `sectors.ts`; cerul e în `sky.ts` + `skyTextures.ts`, iar formațiunile de pe sol în `props.ts`. Clădirile se fac din piesele din `parts.ts`: sectorul 1, nucleul și Antena în `models.ts`, sectoarele 2–5 câte un fișier în `factories/`. Roboțeii agenților sunt în `crew.ts`. |
 | `src/ui/` | Interfața în React Native. `format.ts`, `mapLayout.ts`, `placement.ts`, `targets.ts`, `prefs.ts` sunt copiate din web (cu testele lor); restul e refăcut cu componente React Native. |
-| `src/assets/factories/` | Ilustrațiile SVG ale unităților (aceleași ca pe web). |
-| `scripts/` | `simulate.test.ts` (simularea ritmului) și `make-icons.mjs` (iconițele provizorii). |
+| `src/assets/factories/` | Ilustrațiile unităților pentru meniuri: SVG pentru sectorul 1, nucleu și Antenă (aceleași ca pe web), poze ale modelelor 3D pentru sectoarele 2–5 (`sector-N/fM.png`). `src/ui/art.tsx` alege ilustrația după sector. |
+| `scripts/` | `simulate.test.ts` (simularea ritmului), `make-icons.mjs` (iconițele provizorii) și `portraits.mjs` (pozele fabricilor). |
 | `assets/` | Iconița, iconițele Android și imaginea de pornire (provizorii, vezi mai jos). |
 
 ### Ce s-a schimbat față de versiunea web
 
-- **Texturile** nu mai sunt desenate pe `<canvas>` (nu există în React Native). Aceleași desene se calculează în JS, pixel cu pixel (`raster.ts`), și ajung în Three.js ca `DataTexture`. Pe telefon, JS rulează pe Hermes (fără JIT), așa că texturile mari (solul, parcelele, conturul luminos) se calculează **pe bucăți, câteva milisecunde pe cadru** (`jobs.ts`): la pornire se văd variante mici, care se înlocuiesc singure în câteva secunde. Solul sectorului următor se pregătește în fundal după construirea Antenei, ca trecerea prin portal să nu aștepte. Pe telefon, solul are 1024 px (pe web 2048), iar nebuloasele și planeta au rezoluții mai mici (sunt departe și estompate).
+- **Texturile** nu mai sunt desenate pe `<canvas>` (nu există în React Native). Aceleași desene se calculează în JS, pixel cu pixel (`raster.ts`), și ajung în Three.js ca `DataTexture`. Pe telefon, JS rulează pe Hermes (fără JIT), așa că texturile mari (solul, parcelele, conturul luminos) se calculează **pe bucăți, câteva milisecunde pe cadru** (`jobs.ts`): la pornire se văd variante mici, care se înlocuiesc singure în câteva secunde. Solul sectorului următor se pregătește în fundal după construirea Antenei, ca trecerea prin portal să nu aștepte. Pe telefon, solul are 1024 px (pe web 2048), iar nebuloasele și planetele au rezoluții mai mici (sunt departe).
 - **Etichetele** clădirilor și valorile de pe conducte sunt view-uri React Native peste scenă, mutate la fiecare cadru prin valori Reanimated (fără randări React pe cadru). Se pot atinge ca și clădirile: scena verifică întâi etichetele, apoi trimite o rază spre clădiri, meteoriți și portal.
 - **Gesturile**: un gest manual (`useManualGesture`) primește degetele brute și le dă scenei, care le tratează ca pe web: tragerea ține punctul apucat sub deget, tragerea pornită pe cer învârte asteroidul, ciupitul face zoom, răsucirea cu două degete rotește (în orice mod; în Free cam, degetele trase în sus sau în jos și înclină camera), atingerea scurtă alege ținta. Butoanele rotunde din dreapta jos rotesc asteroidul cu 45° și readuc camera la pornire. Rotirea cu mouse-ul (click dreapta sau Shift + tragere) din versiunea web nu există aici: gesturile de pe telefon nu au butoane de mouse. Limitele camerei, LOD-ul clădirilor și instancing-ul (pietre, meteoriți, scântei) sunt aceleași.
 - **Contextul WebGL în Expo Go**: Expo Go pentru SDK 58 are încă un `expo-gl` nativ mai vechi decât cel din proiect (58.0.4), în care contextul WebGL 2 pare WebGL 1, iar Three.js refuză să pornească („WebGL 1 is not supported since r163”). `src/scene/glCompat.ts` repară asta în JS înainte de crearea renderer-ului. Într-un development build sau pe web nu are ce schimba.
-- **Rezoluția**: GLView desenează la densitatea ecranului; limita `RENDER_MAX_PIXEL_RATIO` din config se aplică doar pe web.
+- **Rezoluția**: GLView desenează la densitatea ecranului; limita `RENDER_MAX_PIXEL_RATIO` din config se aplică doar pe web. Pe telefon, expo-gl nu anunță schimbarea mărimii, așa că scena o calculează din așezarea hărții (`surface.ts`).
+- **În fundal**, scena nu mai desenează (`setActive`): pe iOS, cadrele cerute atunci s-ar aduna și s-ar executa toate la revenire.
 - **Cheile de salvare** au rămas cele din web (`padure.save`, `padure.prefs`), ca logica să rămână identică.
 - În dezvoltare (`__DEV__`), consola are `colonyGame` (`act`, `getState`) și `colonyScene`, ca în versiunea web.
+
+### Pozele fabricilor din meniuri
+
+După ce schimbi un model din `src/scene/factories/`, refă pozele. Cu jocul pornit pe web (`npm run web`), pornește în alt terminal:
+
+```powershell
+node scripts/portraits.mjs
+```
+
+apoi scrie în consola browserului `await colonyPortraits()`. Scriptul primește cele 32 de poze, le scrie în `src/assets/factories/` și se oprește singur. Unealta există doar în dezvoltare, pe web.
 
 ## Identitatea aplicației
 

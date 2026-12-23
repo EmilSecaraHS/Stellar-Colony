@@ -13,15 +13,16 @@ Joc idle pentru Android și iOS, cu textele în engleză. Aceasta e a cincea ver
   - sectoarele: pragul, prețul Antenei și meteoriții fiecăruia;
   - capitolele, cu misiunile și upgrade-urile lor;
   - setul de nume (1–5), cu povestea fiecărei unități;
+  - fabricile fiecărui sector (`SECTOR_FACTORIES`) și numele agenților (`AGENT_NAMES`);
   - durata țintă a nivelului 1.
-- [`src/data/balance.ts`](../src/data/balance.ts): economia (prețuri, producție, stele, perkuri, nucleu).
+- [`src/data/balance.ts`](../src/data/balance.ts): economia (prețuri, producție, stele, perkuri, nucleu, agenți).
 - [`docs/art/prompts-3d.md`](art/prompts-3d.md): prompturi pentru modelele 3D finale, sol și fundal; [`docs/art/prompts.md`](art/prompts.md): ilustrațiile 2D din meniuri.
 
 ## Povestea
 
 O colonie umană pornește de pe un asteroid părăsit și construiește, fabrică după fabrică, o rețea care transformă materie brută în Stellar Energy, moneda jocului. Fiecare fabrică e un pas tehnologic peste cea dinainte, de la o forjă de piatră până la o poartă a singularității. La capătul fiecărui sector, Antena găsește meteoriții din jur; când sunt culeși toți, se deschide un portal spre sectorul următor.
 
-Sunt cinci seturi de nume, pe aceeași poveste: industrial-spațial (implicit), alchimie tehnologică, colonie și expansiune, minimalist și modern, mitic-cosmic. Fiecare unitate (fabricile, nucleul și Antena) are un nume unic și o propoziție de poveste.
+Sunt cinci seturi de nume, pe aceeași poveste: industrial-spațial (implicit), alchimie tehnologică, colonie și expansiune, minimalist și modern, mitic-cosmic. Fiecare unitate (fabricile, nucleul și Antena) are un nume unic și o propoziție de poveste. Setul de nume dă fabricile sectorului 1; celelalte sectoare au fabricile lor (vezi „Fabricile fiecărui sector”).
 
 ## Circuitul
 
@@ -35,9 +36,11 @@ Sunt cinci seturi de nume, pe aceeași poveste: industrial-spațial (implicit), 
 
 - Scena e 3D (Three.js), cu interfața ca strat 2D deasupra.
 - **Asteroidul** e o sferă cu raza de 22 de unități (o unitate = 100 px din planul hărții). Colonia stă pe calota de sus, iar harta plană e întinsă pe ea fără deformări: distanțele măsurate pe sol de la mijlocul coloniei sunt cele de pe hartă.
-- Dincolo de colonie, solul are denivelări, iar orizontul curbat se vede sus, pe cerul cu stele, o nebuloasă și o planetă îndepărtată.
-- **Solul** e rocă rece, cu granulație, praf, cratere cu marginea luminată și pietre (desenate toate dintr-o dată, prin instancing). Culoarea rocii se schimbă la fiecare sector.
+- Dincolo de colonie, solul are denivelări, iar orizontul curbat se vede sus, pe cerul sectorului: stele, nebuloasă și planeta lui. Fiecare sector are harta lui (sol, formațiuni, lumină, cer): [`docs/art/levels.md`](art/levels.md).
+- **Solul** e rocă rece, cu granulație, praf, cratere cu marginea luminată și pietre (desenate toate dintr-o dată, prin instancing). Culoarea rocii se schimbă la fiecare sector, iar unele au chiciură, rugină, crăpături de lavă sau filoane de aur.
 - **Clădirile** sunt modele 3D low-poly (placeholdere cu mărimile finale), în picioare pe parcelele lor, perpendicular pe sol și cu fața spre camera de la pornire. Fiecare are lumina ei și o animație scurtă: inele care plutesc, miez care pulsează, lumini care pâlpâie. Cu fiecare stea, clădirea crește puțin.
+- **În fiecare sector fabricile sunt altele:** alt model, alt nume, altă poveste. Nucleul și Antena își păstrează forma, dar iau metalul sectorului. Lumina fiecărei unități rămâne aceeași peste tot, ca să o recunoști.
+- **Agenții** sunt roboței care plutesc în fața clădirii lor, cu ochii în lumina ei. Sar când cumpără un nivel; opriți, stau pe loc cu ochii stinși. Echipamentul lor se schimbă la fiecare sector.
 - Clădirile blocate apar ca siluete întunecate. Miezul nucleului se umple cu stocul din depozit.
 - **Parcelele** sunt plăci de metal care urmează curbura asteroidului, cu lumina clădirii în mijloc.
 - **Conductele** de titan, cu o cusătură albastră, leagă fabricile de nucleu pe sol.
@@ -66,7 +69,7 @@ Setările jocului (butonul cu glisoare, dreapta sus) au **View mode**, salvat î
   - tras cu un deget pe cer, dincolo de orizont;
   - pe desktop, click dreapta sau Shift + tragere;
   - cu butoanele ⟲ și ⟳ din dreapta jos, câte 45°.
-- Planeta din cer se rotește încet în jurul axei ei.
+- Planetele de pe cer se rotesc încet în jurul axei lor, iar bolovanii plutesc deasupra orizontului.
 - Trecerea dintre moduri durează 450 ms. Rotirea aleasă rămâne când schimbi modul.
 - **Reset camera** (în setări și butonul cu busola de pe hartă) readuce privirea de la pornire.
 - Limitele:
@@ -86,7 +89,8 @@ La atingerea unei clădiri sau a unui meteorit se deschide un card mov închis, 
   3. cinci stele;
   4. bara până la steaua următoare, cu recompensa ei;
   5. cât produce la fiecare interval (de exemplu 1.45M / 1.5s) și cât înseamnă pe secundă (= 967K/s); la nucleu, cât eliberează la fiecare interval;
-  6. butonul turcoaz de upgrade, cu prețul. Ținut apăsat, cumpără nivel după nivel.
+  6. butonul turcoaz de upgrade, cu prețul. Ținut apăsat, cumpără nivel după nivel;
+  7. agentul clădirii, după deblocare: portretul, numele și butonul „Hire”, apoi comutatorul lui.
 - Fabrica următoare la rând arată valorile de la nivelul 1. Cele de după ea au „???” și butonul „Unlock … first”.
 - **Antena:** „Locked” sau „Online”, numele, câți meteoriți găsește și butonul „Build”; după construire, câți meteoriți s-au cules.
 - **Meteorit:** câți s-au cules și butonul „Harvest”, cu prețul următorului.
@@ -128,6 +132,21 @@ Valorile sunt cele de bază; toată producția se înmulțește cu `PACE` (vezi 
 | 7 | Stellar Heart | 200T | 18 s | 11 s |
 | 8 | Singularity Gate | 10.0ab | 23 s | 15 s |
 
+### Fabricile fiecărui sector
+
+La trecerea prin portal, fabricile se reconstruiesc după lumea nouă, cu aceleași niveluri, prețuri și locuri. Se schimbă modelul, numele, povestea și ilustrația din meniuri. Un capitol de misiuni trecut arată fabricile sectorului lui.
+
+| # | 1 · Abandoned Asteroid | 2 · Frost Belt | 3 · Iron Moon | 4 · Crimson Nebula | 5 · Galactic Rim |
+|---|---|---|---|---|---|
+| 1 | Rock Forge | Ice Drill | Scrap Crusher | Magma Well | Golden Quarry |
+| 2 | Solar Smelter | Thermal Melter | Arc Furnace | Ember Kiln | Sun Mirror |
+| 3 | Ion Refinery | Cryo Distillery | Rolling Mill | Crimson Alembic | Stardust Loom |
+| 4 | Plasma Reactor | Frostfire Reactor | Turbine Hall | Nebula Burner | Comet Forge |
+| 5 | Graviton Tower | Aurora Spire | Magnet Tower | Obsidian Spire | Celestial Obelisk |
+| 6 | Quantum Matrix | Crystal Lattice | Gyro Engine | Ruby Prism | Astral Archive |
+| 7 | Stellar Heart | Winter Star | Fusion Anvil | Phoenix Nest | Pulsar Throne |
+| 8 | Singularity Gate | Glacier Gate | Titan Railgate | Inferno Gate | Eternity Gate |
+
 ## Nivelurile și stelele
 
 - **Nivel maxim:** 200. **Prețul nivelului următor:** `prețul de deblocare × 1,15^nivel`.
@@ -159,6 +178,23 @@ Valorile sunt cele de bază; toată producția se înmulțește cu `PACE` (vezi 
 
 Un perk costă de 20 de ori prețul unui nivel de referință. Pentru producție, nivelurile de referință sunt 25, 50, 75, 100, 140 și 175.
 
+## Agenții
+
+Câte unul pentru fiecare clădire care produce sau eliberează energie: cele opt fabrici și nucleul. Odată angajat, agentul cumpără singur nivelurile clădirii lui.
+
+| Clădirea | Agentul |
+|---|---|
+| Fabricile 1–8 | Bolt, Flare, Drip, Fuse, Orbit, Qubit, Nova, Echo |
+| Nucleul | Atlas |
+
+- **Angajarea** se plătește o singură dată, în Stellar Energy, din cardul clădirii sau din panoul Agents. Prețul e de zece ori prețul nivelului 11 al clădirii (`AGENT_FACTOR`, `AGENT_LEVEL`). Clădirea trebuie să fie deblocată și să mai aibă niveluri de cumpărat.
+- **Ce cumpără:** cel mult un nivel la fiecare jumătate de secundă, dacă e îndeplinită una din condiții:
+  - costă cel mult 1% din balanță;
+  - se amortizează în cel mult 60 de secunde (singur sau împreună cu nivelurile până la steaua următoare) și nu întârzie deblocarea fabricii următoare.
+- **Ce rămâne al jucătorului:** deblocările, perkurile, Antena, meteoriții și portalul.
+- Agentul se poate opri și reporni oricând, gratuit. Trece prin portal odată cu colonia.
+- Lucrează doar cât jocul e deschis. În absență, nucleul doar strânge, ca înainte.
+
 ## Sectoarele (nivelurile jocului)
 
 Un sector are patru etape:
@@ -168,7 +204,7 @@ Un sector are patru etape:
 3. **Meteoriții.** După construirea Antenei, meteoriții cad din cer pe solul din jurul coloniei. Se văd de departe, cu un inel pe sol și o rază de lumină, și strălucesc când îți permiți următorul. Fiecare costă mai mult decât cel dinainte. HUD-ul arată „Meteorites: 7/10”, iar butonul duce la cel mai apropiat de nucleu.
 4. **Portalul.** După ultimul meteorit, sub colonie apare un portal: un inel cu un vârtej, o rază de lumină și o undă pe sol. Camera se duce la el.
    - La atingerea lui, progresul se salvează, camera intră în portal, lumina acoperă ecranul și colonia trece în sectorul următor, cu pragul lui.
-   - Clădirile rămân cum sunt și primesc ×2. Antena și meteoriții o iau de la capăt.
+   - Clădirile își păstrează nivelurile și primesc ×2, dar fabricile iau înfățișarea lumii noi. Agenții vin și ei. Antena și meteoriții o iau de la capăt.
 
 | Sector | Nume | Prag (HUD) | Antena | Meteoriți | Primul meteorit | Creștere |
 |---|---|---:|---:|---:|---:|---:|
@@ -207,7 +243,7 @@ Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în s
   - butoanele Info (stânga), misiuni și setări (dreapta), cu energia și venitul între ele;
   - butonul sectorului, cu bara etapei curente;
   - trei upgrade-uri recomandate. Atingerea uneia aduce clădirea în față și îi deschide cardul.
-- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis) și Perks (cu numărul de perkuri pe care ți le permiți).
+- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți) și Perks (cu numărul de perkuri pe care ți le permiți).
 
 ## Absența
 
@@ -220,7 +256,8 @@ Versiunea 4 adaugă:
 
 - unitățile nedeschise (punctul roșu);
 - Antena;
-- meteoriții culeși.
+- meteoriții culeși;
+- agenții angajați, cu starea lor (pornit sau oprit). O salvare fără ei înseamnă că nu e angajat niciunul.
 
 O salvare din versiunea 3 se citește mai departe, cu progresul păstrat. Preferințele (modul camerei) se salvează separat.
 
@@ -252,6 +289,20 @@ Sub 1.000, numerele apar întregi. Peste, apar cu cel mult trei cifre semnificat
 - Jucătorul optim lasă Antena și meteoriții la final, când upgrade-urile nu mai merită. Un jucător obișnuit îi cumpără pe parcurs, deci termină ceva mai târziu.
 - După aproximativ o oră, toate clădirile ajung la maxim. Sectoarele 4 și 5 înseamnă mai ales meteoriți, cu ×2 la fiecare sector.
 
+### Cu agenți
+
+A doua simulare joacă relaxat: jucătorul se uită la joc din când în când, angajează agenți, deblochează fabricile, cumpără perkurile care merită, Antena și meteoriții. Nivelurile le cumpără agenții.
+
+| | Jucător optim | Relaxat, cu agenți |
+|---|---:|---:|
+| Nivelul 1 complet | 27:53 | 28:10 |
+| Nivelul 2 | 42:26 | 42:30 |
+| Nivelul 3 | 62:36 | 63:50 |
+| Nivelul 4 | 83:38 | 85:10 |
+| Nivelul 5 | 109:41 | 111:20 |
+
+Agenții nu fac jocul mai scurt: îl fac mai puțin obositor. Nivelul 1 cere aproximativ 160 de atingeri.
+
 ## Stil vizual
 
 Partea de noapte a unui asteroid, pe ecran vertical. Fiecare unitate are o lumină a ei.
@@ -274,12 +325,13 @@ Partea de noapte a unui asteroid, pe ecran vertical. Fiecare unitate are o lumin
 - **Litere:** Chakra Petch (găzduit local) pentru cifre, titluri și butoane; fontul sistemului pentru restul.
 - **Iconițe:** desenate în SVG, cu același contur (fără emoji).
 - **Clădirile:**
-  - în scenă, modele 3D low-poly din `src/scene/models.ts`;
-  - în meniuri, ilustrațiile SVG din `src/assets/factories/`;
+  - în scenă, modele 3D low-poly din `src/scene/models.ts` (sectorul 1, nucleul și Antena) și `src/scene/factories/` (sectoarele 2–5);
+  - în meniuri, ilustrațiile din `src/assets/factories/`: SVG pentru sectorul 1, poze ale modelelor pentru celelalte;
+  - fiecare sector are materialele lui: metal vechi, gheață, fier ruginit, obsidian cu rubin, aur cu fildeș;
   - primele sunt metalice și rudimentare, ultimele eterice și luminoase.
 
 ## Mai târziu
 
 - Modelele 3D și texturile finale (prompturile sunt în [`docs/art/prompts-3d.md`](art/prompts-3d.md)).
-- Conținut după sectorul 5: alte hărți, fabrici noi sau un prestige.
+- Conținut după sectorul 5: alte hărți sau un prestige.
 - Sunete și boost-uri temporare.
