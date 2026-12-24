@@ -20,7 +20,7 @@ import { LIGHT } from '../ui/factories';
 import type { Point } from '../ui/mapLayout';
 import type { Owner } from '../data/balance';
 import { agentGearOf, type AgentGear } from './sectors';
-import { around, ball, box, cone, dome, hoop, ring, solid, strut, tube, turned } from './parts';
+import { around, ball, box, cone, dome, hoop, leaf, petal, ring, solid, squash, strut, tube, turned } from './parts';
 import { placeOnSurface } from './world';
 
 /** Mai mari decât ar cere scara clădirilor, ca să se vadă și de sus. */
@@ -93,6 +93,20 @@ const GEAR: Record<AgentGear['shape'], () => BufferGeometry> = {
   unicorn: () => merged(cone(M, 0.034, 0.21, 0, 0.35, 0.05, 6), cone(M, 0.032, 0.08, -0.09, 0.35, 0, 4), cone(M, 0.032, 0.08, 0.09, 0.35, 0, 4), ball(M, 0.055, 0, 0.37, -0.06, 0), ball(M, 0.06, 0, 0.3, -0.115, 0), ball(M, 0.05, 0, 0.22, -0.12, 0)),
   // Aureola și aripile.
   halo: () => merged(hoop(M, 0.1, 0.015, 0, 0.47, 0, 16), ...[-1, 1].flatMap((side) => [strut(M, 0.036, [side * 0.06, 0.16, -0.1], [side * 0.24, 0.32, -0.13], 0.004, 4), strut(M, 0.032, [side * 0.06, 0.13, -0.1], [side * 0.26, 0.22, -0.13], 0.004, 4), strut(M, 0.026, [side * 0.06, 0.1, -0.1], [side * 0.22, 0.12, -0.13], 0.004, 4)])),
+  // Pălăria de explorator, dintr-o frunză mare, cu codița în sus.
+  leaf: () => merged(leaf(M, [0, 0.35, 0.24], [0, 0.43, -0.24], 0.4, 0.03), leaf(M, [-0.2, 0.36, 0], [0.2, 0.36, 0], 0.26, 0.025), strut(M, 0.014, [0, 0.4, -0.02], [0.05, 0.53, -0.04], 0.009, 5)),
+  // Masca de scafandru, tubul și înotătoarele din spate.
+  snorkel: () => merged(turned(hoop(M, 0.078, 0.02, 0, 0.27, 0.1, 12), 0), box(M, 0.272, 0.035, 0.2, 0, 0.255, 0), strut(M, 0.018, [0.15, 0.2, 0.05], [0.16, 0.44, 0], 0.018), strut(M, 0.018, [0.16, 0.43, 0], [0.12, 0.52, -0.02], 0.02), leaf(M, [-0.05, 0.12, -0.09], [-0.17, 0.02, -0.17], 0.09, 0.012), leaf(M, [0.05, 0.12, -0.09], [0.17, 0.02, -0.17], 0.09, 0.012)),
+  // Pălăria de ciupercă, cu trei pete.
+  mushroom: () => merged(squash(dome(M, 0.2, 0, 0.35, 0), 0.72), tube(M, 0.2, 0.12, 0.025, 0, 0.33, 0, 12), ball(M, 0.035, 0.08, 0.475, 0.07, 0), ball(M, 0.03, -0.1, 0.46, 0.04, 0), ball(M, 0.028, 0.02, 0.48, -0.09, 0)),
+  // Gluga de broască: doi ochi mari deasupra și un guler.
+  frog: () => merged(squash(dome(M, 0.14, 0, 0.35, -0.01), 0.55), ball(M, 0.058, -0.085, 0.43, 0.03, 1), ball(M, 0.058, 0.085, 0.43, 0.03, 1), hoop(M, 0.085, 0.024, 0, 0.19, 0, 10), ball(M, 0.03, -0.15, 0.24, 0, 0), ball(M, 0.03, 0.15, 0.24, 0, 0)),
+  // Antenele de albină, centura și aripile.
+  bee: () => merged(strut(M, 0.012, [-0.05, 0.35, 0.03], [-0.1, 0.48, 0.07], 0.01, 5), strut(M, 0.012, [0.05, 0.35, 0.03], [0.1, 0.48, 0.07], 0.01, 5), ball(M, 0.03, -0.1, 0.49, 0.07, 0), ball(M, 0.03, 0.1, 0.49, 0.07, 0), hoop(M, 0.082, 0.018, 0, 0.09, 0, 10), hoop(M, 0.088, 0.016, 0, 0.14, 0, 10), petal(M, [-0.04, 0.16, -0.1], [-0.27, 0.31, -0.15], 0.13, 0.012), petal(M, [0.04, 0.16, -0.1], [0.27, 0.31, -0.15], 0.13, 0.012), cone(M, 0.03, 0.04, 0, 0.345, 0, 6)),
+  // Aripile de fluture și antenele răsucite.
+  butterfly: () => merged(...[-1, 1].flatMap((side) => [petal(M, [side * 0.03, 0.18, -0.11], [side * 0.32, 0.42, -0.14], 0.24, 0.012), petal(M, [side * 0.03, 0.14, -0.11], [side * 0.26, 0, -0.14], 0.18, 0.012), strut(M, 0.01, [side * 0.04, 0.35, 0.03], [side * 0.1, 0.47, 0.05], 0.007, 4), ball(M, 0.022, side * 0.1, 0.48, 0.05, 0)])),
+  // Vlăstarul din creștet: două frunze și o tulpină, pe o căciuliță de ghindă.
+  sprout: () => merged(squash(dome(M, 0.135, 0, 0.35, -0.01), 0.6), hoop(M, 0.13, 0.018, 0, 0.355, -0.01, 12), strut(M, 0.014, [0, 0.42, -0.01], [0, 0.52, -0.01], 0.011, 5), leaf(M, [0, 0.51, -0.01], [-0.15, 0.6, 0.02], 0.1, 0.014), leaf(M, [0, 0.51, -0.01], [0.15, 0.6, 0.02], 0.1, 0.014)),
 };
 
 interface Member {

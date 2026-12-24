@@ -24,15 +24,22 @@ import { FACTORIES, type FactoryId } from '../data/balance';
 import { LOD_DISTANCE } from '../data/config';
 import { ANTENNA, type UnitId } from '../game/engine';
 import { LIGHT } from '../ui/factories';
+import { CORAL_DEEP } from './factories/coral';
 import { CRIMSON } from './factories/crimson';
 import { DAWN } from './factories/dawn';
 import { FROST } from './factories/frost';
+import { GREAT_TREE } from './factories/greatTree';
 import { HALLS } from './factories/halls';
+import { HOLLOW } from './factories/hollow';
 import { IRON } from './factories/iron';
+import { JUNGLE } from './factories/jungle';
+import { MARSH } from './factories/marsh';
 import { NURSERY } from './factories/nursery';
+import { POLLEN } from './factories/pollen';
 import { PRISM } from './factories/prism';
 import { RIM } from './factories/rim';
 import { RUINS } from './factories/ruins';
+import { VALE } from './factories/vale';
 import { VIOLET } from './factories/violet';
 import { glow, part, solid, type Builder, type Building } from './parts';
 import { swirlTexture } from './textures';
@@ -71,6 +78,13 @@ const METALS: readonly Metal[] = [
   { steel: '#8fd4ff', dark: '#6b77ad', white: '#ffffff' },
   { steel: '#f2c04c', dark: '#96763a', white: '#fffaf0' },
   { steel: '#a06cf0', dark: '#38215f', white: '#efe4ff' },
+  { steel: '#8a5c34', dark: '#24402a', white: '#fff1d2' },
+  { steel: '#ff9f8a', dark: '#1b3f72', white: '#f6f2ff' },
+  { steel: '#c87a44', dark: '#4a2c22', white: '#ffeecb' },
+  { steel: '#4e9a68', dark: '#143a42', white: '#fff3da' },
+  { steel: '#ffb524', dark: '#5a3818', white: '#fff0c2' },
+  { steel: '#2fc0b4', dark: '#1c4a60', white: '#fff2e6' },
+  { steel: '#a87a44', dark: '#4a3018', white: '#fff6e0' },
 ];
 
 /** Silueta de departe: o cutie cu culoarea clădirii și o lumină deasupra. */
@@ -379,6 +393,13 @@ const SECTOR_BUILDERS: readonly (readonly Builder[])[] = [
   PRISM,
   DAWN,
   VIOLET,
+  JUNGLE,
+  CORAL_DEEP,
+  HOLLOW,
+  MARSH,
+  POLLEN,
+  VALE,
+  GREAT_TREE,
 ];
 
 function build(unit: UnitId, sector: number): Building {

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Ultimul sector cu poze; crește odată cu LEVELS din src/data/config.ts. */
-const LAST = 11;
+const LAST = 18;
 const only = process.argv[2] ? Number(process.argv[2]) : null;
 if (only !== null && !(Number.isInteger(only) && only >= 2 && only <= LAST)) {
   console.error(`Sectorul trebuie să fie între 2 și ${LAST}.`);

@@ -1,6 +1,7 @@
 // Piesele din care se construiesc clădirile low-poly: materialele și formele simple. La fiecare formă, `y` e
 // baza ei (nu mijlocul), ca piesele să se poată așeza una peste alta; bilele și inelele au `y` la mijloc.
 import {
+  AdditiveBlending,
   BoxGeometry,
   CircleGeometry,
   Color,
@@ -10,6 +11,7 @@ import {
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -52,6 +54,9 @@ export function solid(color: string, emissive = '#000000', intensity = 0): MeshL
 
 /** O lumină: culoare plină, fără umbre. Fiecare clădire are a ei, ca să poată pulsa. */
 export const glow = (color: string, opacity = 1) => new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false });
+
+/** Lumina din jurul unui miez: se adună peste ce e în spate, deci nu îl întunecă niciodată. */
+export const aura = (color: string, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
 
 /** Sticlă colorată, prin care se vede lumina dinăuntru. */
 export const glass = (color: string, opacity = 0.4) => new MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false });
@@ -117,6 +122,33 @@ export function strut(m: Material, r: number, from: Spot, to: Spot, end = r, sid
   mesh.position.copy(a.add(b).multiplyScalar(0.5));
   return mesh;
 }
+
+const FRONT = new Vector3(0, 0, 1);
+
+/** O frunză între două puncte: subțire, cu fața în sus sau, dacă stă dreaptă, spre +Z. */
+export const leaf = (m: Material, from: Spot, to: Spot, width: number, thick = 0.02) => blade(m, from, to, width, thick, UP);
+/** O petală sau o aripă între două puncte: ca o frunză, dar cu fața spre +Z. */
+export const petal = (m: Material, from: Spot, to: Spot, width: number, thick = 0.02) => blade(m, from, to, width, thick, FRONT);
+
+function blade(m: Material, from: Spot, to: Spot, width: number, thick: number, facing: Vector3): Mesh {
+  const a = new Vector3(...from);
+  const b = new Vector3(...to);
+  const along = b.clone().sub(a);
+  const length = along.length();
+  along.normalize();
+  const side = Math.abs(along.dot(facing)) > 0.94 ? new Vector3(1, 0, 0) : along.clone().cross(facing).normalize();
+  const face = side.clone().cross(along).normalize();
+  const mesh = new Mesh(new OctahedronGeometry(1, 0).scale(width / 2, length / 2, thick), m);
+  mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(side, along, face));
+  mesh.position.copy(a.add(b).multiplyScalar(0.5));
+  return mesh;
+}
+
+/** Turtește sau lungește o formă pe înălțime, față de mijlocul ei (la cupolă, față de bază). */
+export const squash = (mesh: Mesh, y: number): Mesh => {
+  mesh.scale.y = y;
+  return mesh;
+};
 
 /** Locuri egale pe un cerc: unghiul, x și z ale fiecăruia. */
 export const around = (count: number, r: number, start = 0) =>

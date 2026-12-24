@@ -1,5 +1,5 @@
 // Formațiunile de pe sol, altele în fiecare sector: epave, cristale de gheață, plăci de fier, cioburi de jar, aur, ametiste,
-// norișori, coloane rupte, țevi de orgă, prisme și obeliscuri.
+// norișori, coloane rupte, țevi de orgă, prisme și obeliscuri, iar pe planetele vii, plante: ferigi, corali, ciuperci…
 import { BoxGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector2, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { meteoriteSpots, type Point } from '../ui/mapLayout';
@@ -43,6 +43,58 @@ const SHAPES: Record<SectorLook['props']['shape'], () => BufferGeometry> = {
   prism: () => new CylinderGeometry(0.17, 0.2, 0.95, 3, 1).translate(0, 0.42, 0),
   // Un obelisc: patru fețe care se îngustează și un vârf.
   obelisk: () => new LatheGeometry([new Vector2(0.2, -0.1), new Vector2(0.2, 0.04), new Vector2(0.14, 0.06), new Vector2(0.09, 0.95), new Vector2(0, 1.12)], 4),
+  // O ferigă: șase frunze lungi, îndoite în afară.
+  fern: () =>
+    mergeGeometries(
+      Array.from({ length: 6 }, (_, i) => new OctahedronGeometry(1, 0).scale(0.1, 0.42, 0.02).translate(0, 0.38, 0).rotateX(0.5 + (i % 2) * 0.35).rotateY((i / 6) * Math.PI * 2)),
+    ),
+  // O ramură de coral: un trunchi cu patru brațe și vârfuri rotunde.
+  coral: () =>
+    mergeGeometries([
+      new CylinderGeometry(0.07, 0.11, 0.6, 6).toNonIndexed().translate(0, 0.25, 0),
+      ...[0, 1, 2, 3].flatMap((i) => {
+        const [lean, turn, up] = [0.55 + (i % 2) * 0.25, i * 1.7, 0.3 + i * 0.09];
+        return [
+          new CylinderGeometry(0.04, 0.06, 0.42, 5).toNonIndexed().translate(0, 0.21, 0).rotateZ(lean).rotateY(turn).translate(0, up, 0),
+          new IcosahedronGeometry(0.06, 0).translate(0, 0.43, 0).rotateZ(lean).rotateY(turn).translate(0, up, 0),
+        ];
+      }),
+    ]),
+  // O ciupercă: piciorul și pălăria.
+  mushroom: () => new LatheGeometry([new Vector2(0.09, -0.1), new Vector2(0.065, 0.46), new Vector2(0.3, 0.42), new Vector2(0.27, 0.58), new Vector2(0.15, 0.7), new Vector2(0, 0.74)], 8),
+  // Două papuri și o frunză lungă.
+  reed: () =>
+    mergeGeometries([
+      new CylinderGeometry(0.016, 0.022, 0.9, 4).toNonIndexed().translate(0, 0.42, 0),
+      new CylinderGeometry(0.05, 0.05, 0.24, 6).toNonIndexed().translate(0, 0.86, 0),
+      new CylinderGeometry(0.014, 0.02, 0.66, 4).toNonIndexed().translate(0, 0.32, 0).rotateZ(-0.24),
+      new CylinderGeometry(0.042, 0.042, 0.18, 6).toNonIndexed().translate(0, 0.66, 0).rotateZ(-0.24),
+      new OctahedronGeometry(1, 0).scale(0.05, 0.4, 0.015).translate(0, 0.36, 0).rotateZ(0.4),
+    ]),
+  // O margaretă: tulpina, opt petale și mijlocul, puțin înclinate spre privitor.
+  daisy: () =>
+    mergeGeometries([
+      new CylinderGeometry(0.02, 0.028, 0.66, 5).toNonIndexed().translate(0, 0.3, 0),
+      ...Array.from({ length: 8 }, (_, i) =>
+        new OctahedronGeometry(1, 0).scale(0.075, 0.14, 0.02).translate(0, 0.2, 0).rotateZ((i / 8) * Math.PI * 2).rotateX(-0.95).translate(0, 0.66, 0.02),
+      ),
+      new IcosahedronGeometry(0.085, 0).translate(0, 0.68, 0.03),
+    ]),
+  // O lalea: tulpina, cupa din petale și o frunză.
+  tulip: () =>
+    mergeGeometries([
+      new CylinderGeometry(0.02, 0.028, 0.6, 5).toNonIndexed().translate(0, 0.27, 0),
+      ...Array.from({ length: 5 }, (_, i) => new OctahedronGeometry(1, 0).scale(0.085, 0.17, 0.03).translate(0, 0.16, 0).rotateX(0.32).rotateY((i / 5) * Math.PI * 2).translate(0, 0.54, 0)),
+      new OctahedronGeometry(1, 0).scale(0.06, 0.24, 0.018).translate(0, 0.22, 0).rotateZ(-0.5),
+    ]),
+  // Un puiet: trunchiul și trei moațe de frunze.
+  sapling: () =>
+    mergeGeometries([
+      new CylinderGeometry(0.03, 0.055, 0.62, 5).toNonIndexed().translate(0, 0.26, 0),
+      new IcosahedronGeometry(0.21, 0).translate(0, 0.74, 0),
+      new IcosahedronGeometry(0.14, 0).translate(0.17, 0.58, 0.04),
+      new IcosahedronGeometry(0.13, 0).translate(-0.15, 0.54, 0.07),
+    ]),
 };
 
 export class Props {

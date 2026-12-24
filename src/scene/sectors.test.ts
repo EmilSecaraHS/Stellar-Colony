@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../data/config';
+import { PARTS } from '../game/worldTree';
 import { isClear, meteoriteSpots } from '../ui/mapLayout';
 import { propSpots } from './propSpots';
 import { SECTOR_LOOKS } from './sectors';
+import { DRAWN_PARTS } from './worldTree';
+
+// Texturile întreabă doar pe ce platformă rulează; React Native nu se poate încărca în teste.
+vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 
 /** Toate culorile dintr-un obiect, oricât de adânc. */
 const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : typeof value === 'object' && value !== null ? Object.values(value).flatMap(strings) : []);
@@ -46,5 +51,11 @@ describe('formațiunile de pe sol', () => {
       }
       expect(propSpots(sector, meteorites)).toEqual(spots);
     });
+  });
+});
+
+describe('Copacul-lume pe cer', () => {
+  it('are un desen pentru fiecare parte a sezonului', () => {
+    expect(DRAWN_PARTS).toBe(PARTS);
   });
 });

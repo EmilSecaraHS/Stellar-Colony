@@ -25,11 +25,13 @@ import {
   type Texture,
 } from 'three';
 import type { GameState } from '../game/engine';
+import { partsAt } from '../game/worldTree';
 import { GenesisEngine } from './genesisEngine';
 import type { JobQueue } from './jobs';
 import { lookOf, type BodyLook, type SectorLook } from './sectors';
 import { bodyJob, cloudJob, flatTexture, galaxyJob, HALO_LIMB, haloTexture, ringBands } from './skyTextures';
 import { softDisc } from './textures';
+import { WorldTree } from './worldTree';
 
 const UP = new Vector3(0, 1, 0);
 /** Distanțele de la cameră: totul stă departe, deci pare fix când camera se mută. */
@@ -40,6 +42,9 @@ const BODIES_AT = 360;
 /** Genesis Engine: mai aproape decât planetele, în partea liberă a cerului. */
 const GENESIS_AT = 330;
 const GENESIS_PLACE = [-0.12, 0.76] as const;
+/** Pe planetele vii, locul ei îl ia Copacul-lume, iar steaua aprinsă rămâne mică, departe. */
+const STAR_PLACE = [-0.5, 0.92] as const;
+const STAR_SCALE = 0.26;
 
 /** Direcția de la camera de la pornire printr-un punct al ecranului (−1 … 1). */
 export type Direction = (x: number, y: number) => Vector3;
@@ -93,6 +98,7 @@ export class Sky {
   private readonly surfaces = new Map<number, BodyTexture>();
   private galaxy: Texture | null = null;
   private readonly genesis: GenesisEngine;
+  private readonly tree: WorldTree;
 
   /**
    * `direction` și `from`: privirea camerei de la pornire, față de care se așază cerul.
@@ -107,9 +113,12 @@ export class Sky {
     this.group.name = 'sky';
     this.group.add(this.local);
     this.genesis = new GenesisEngine(pixel);
-    this.genesis.group.position.copy(this.place(GENESIS_PLACE, GENESIS_AT));
-    this.genesis.group.lookAt(from);
-    this.group.add(this.genesis.group);
+    this.tree = new WorldTree(pixel);
+    for (const { group } of [this.genesis, this.tree]) {
+      group.position.copy(this.place(GENESIS_PLACE, GENESIS_AT));
+      group.lookAt(from);
+      this.group.add(group);
+    }
     for (const shape of ['soft', 'wisps'] as const) {
       jobs.add(
         `cloud-${shape}`,
@@ -355,6 +364,15 @@ export class Sky {
   /** Construcția uriașă din Heart of Creation; `time` e null la prima așezare a stării (nimic nu tresare). */
   setGenesis(state: GameState, time: number | null) {
     this.genesis.set(state, time);
+    const small = partsAt(state.sector) > 0;
+    this.genesis.group.position.copy(this.place(small ? STAR_PLACE : GENESIS_PLACE, GENESIS_AT));
+    this.genesis.group.lookAt(this.from);
+    if (small) this.genesis.group.scale.multiplyScalar(STAR_SCALE);
+  }
+
+  /** Copacul-lume din Living Worlds; `time` e null la prima așezare a stării. */
+  setTree(state: GameState, time: number | null) {
+    this.tree.set(state, time);
   }
 
   /** Planetele se rotesc încet în jurul axei, iar bolovanii trec leneș pe deasupra orizontului. */
@@ -362,5 +380,6 @@ export class Sky {
     for (const { mesh, speed } of this.spinning) mesh.rotation.y = time * speed;
     if (this.debris) this.debris.rotation.y = time * 0.004;
     this.genesis.update(time);
+    this.tree.update(time);
   }
 }

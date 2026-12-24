@@ -55,6 +55,7 @@ import {
   type Tasks,
   type UnitId,
 } from '../game/engine';
+import { isBloomOpen } from '../game/worldTree';
 import type { Decimal } from '../game/numbers';
 import { LIGHT } from '../ui/factories';
 import { ANTENNA_TILE, meteoriteSpots, PORTAL, TILES, WORLD, type Point, type Rect } from '../ui/mapLayout';
@@ -521,6 +522,7 @@ export class ColonyScene {
       view.model.root.scale.setScalar(1 + stars * 0.04);
     }
     if (before?.segments !== state.segments || before.sector !== state.sector) this.sky.setGenesis(state, before ? time : null);
+    if (before?.shoots !== state.shoots || before.sector !== state.sector || isBloomOpen(before) !== isBloomOpen(state)) this.sky.setTree(state, before ? time : null);
     // Agenții: cine e angajat, cine lucrează și cine tocmai a cumpărat un nivel.
     this.crew.set(state.agents);
     if (before) for (const owner of OWNERS) if (state.agents[owner] && state.levels[owner] > before.levels[owner]) this.crew.hop(owner);
