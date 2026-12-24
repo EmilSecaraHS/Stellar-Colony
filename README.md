@@ -52,7 +52,7 @@ npx expo-doctor
 
 | Folder | Ce conține |
 |---|---|
-| `src/game/` | Logica jocului, aceeași ca în versiunea web: motorul, agenții (`agents.ts`), construcția uriașă din Heart of Creation (`genesis.ts`), numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
+| `src/game/` | Logica jocului, aceeași ca în versiunea web: motorul, agenții (`agents.ts`), construcția uriașă din Heart of Creation (`genesis.ts`), Copacul-lume și talentele din Living Worlds (`worldTree.ts`), numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
 | `src/data/` | `config.ts` (camera, asteroidul, plăcile, sectoarele, capitolele, seturile de nume, fabricile fiecărui sector, numele agenților) și `balance.ts` (economia). Tot ce se reglează e aici, ca în versiunea web. |
 | `src/platform/` | Ce ține de telefon: `storage.ts` (AsyncStorage), `lifecycle.ts` (fundal/revenire prin `AppState`), `back.ts` (Înapoi pe Android) și `localTools.ts` (loc pentru unelte de lucru din `src/local/`, folder ignorat de git). |
 | `src/scene/` | Scena 3D. `asteroid.ts`, `cameraRig.ts`, `world.ts`, `models.ts`, `effects.ts` sunt cele din versiunea web; `ColonyScene.ts` e adaptată la expo-gl; `textures.ts` + `raster.ts` + `jobs.ts` înlocuiesc texturile desenate pe canvas (vezi mai jos). Cum arată fiecare sector e în `sectors.ts`; cerul e în `sky.ts` + `skyTextures.ts`, construcția uriașă în `genesisEngine.ts`, iar formațiunile de pe sol în `props.ts`. Clădirile se fac din piesele din `parts.ts`: sectorul 1, nucleul și Antena în `models.ts`, celelalte sectoare câte un fișier în `factories/`. Roboțeii agenților sunt în `crew.ts`. |

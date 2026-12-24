@@ -17,6 +17,13 @@ Hărțile și modelele sunt desenate din cod. Culorile și mărimile se schimbă
 | ![9](levels/sector-9.jpg) | **9 · Prism Heaven** | **Iris**, gigantă în culorile curcubeului | Praf alb-liliachiu, cu fire roz și albastre | Prisme de toate culorile | Aurore în culorile curcubeului, de jur împrejur | Albă |
 | ![10](levels/sector-10.jpg) | **10 · The First Light** | **Aurea**, gigantă albă și aurie | Nisip deschis, cu filoane de aur aprins | Obeliscuri albe și aurii | Lumină aurie, de jur împrejur | Caldă, de răsărit |
 | ![11](levels/sector-11.jpg) | **11 · Violet Abyss** | **Amethys**, gigantă violetă cu o furtună roz; lângă ea, o gaură neagră cu un disc aprins | Rocă mov, cu crăpături de lumină violetă | Coloane de ametist | Nebuloasă mov și magenta, de jur împrejur | Violet, cu soare roz-pal |
+| ![12](levels/sector-12.jpg) | **12 · Jungle Moon** | **Viridia**, gigantă verde cu benzi de nori | Mușchi verde, cu pete de lumină | Ferigi mari | Aurore verzi, de jur împrejur | Caldă, printre frunze |
+| ![13](levels/sector-13.jpg) | **13 · Coral Deep** | **Nerida**, lume de ocean cu calote albe | Fund de mare albastru, cu nisip în cratere | Corali în patru culori | Valuri albastre, cu urme de corai | Rece, ca sub apă |
+| ![14](levels/sector-14.jpg) | **14 · Mushroom Hollow** | **Fungara**, gigantă portocalie cu inele | Pământ cafeniu, cu fire aprinse de miceliu | Ciuperci portocalii | Nori ruginii, cu urme turcoaz | Caldă, de toamnă |
+| ![15](levels/sector-15.jpg) | **15 · Firefly Marsh** | **Lampyra**, gigantă verde-turcoaz cu inele | Mâl închis, cu fire verzi de lumină | Papură | Ceață verde-albastră și licurici | Slabă, de seară |
+| ![16](levels/sector-16.jpg) | **16 · Pollen Storm** | **Mellifera**, gigantă în dungi, ca o albină | Praf auriu, cu pete de polen | Flori galbene | Furtună de polen, de jur împrejur | Aurie, puternică |
+| ![17](levels/sector-17.jpg) | **17 · Butterfly Vale** | **Papilia**, gigantă turcoaz și roz cu inele | Iarbă turcoaz, cu pete roz | Lalele | Aurore cian și violete | Moale, ușor roz |
+| ![18](levels/sector-18.jpg) | **18 · The Great Tree** | **Arborea**, gigantă verde-aurie cu inele late | Scoarță cafenie, cu sevă aurie | Copăcei verzi-aurii | Lumină aurie în jurul Copacului-lume | Caldă, de dimineață |
 
 ## Fabricile și agenții
 
@@ -33,6 +40,13 @@ Hărțile și modelele sunt desenate din cod. Culorile și mărimile se schimbă
 | 9 · Prism Heaven | porțelan alb, toate culorile | corn de unicorn |
 | 10 · The First Light | marmură albă, aur | aureolă și aripi |
 | 11 · Violet Abyss | ametist, perlă, metal de culoarea prunei | pălărie roz de vrăjitor |
+| 12 · Jungle Moon | liane, frunze uriașe, orhidee, plante carnivore | pălărie de frunze |
+| 13 · Coral Deep | corali, scoici, perle, nisip alb | ochelari și tub de scufundare |
+| 14 · Mushroom Hollow | ciuperci portocalii și roșii, picioare crem, turcoaz | pălărie de ciupercă |
+| 15 · Firefly Marsh | papură, nuferi, lemn ud, lumini de licurici | căciulă de broască |
+| 16 · Pollen Storm | miere, ceară, faguri, lemn închis | antene și aripi de albină |
+| 17 · Butterfly Vale | mătase, coconi, flori, aripi | aripi de fluture |
+| 18 · The Great Tree | lemn, scoarță, chihlimbar, sevă | lăstar pe cap |
 
 Numele fabricilor sunt în [`docs/DESIGN.md`](../DESIGN.md) („Fabricile fiecărui sector”).
 
@@ -44,7 +58,7 @@ Numele fabricilor sunt în [`docs/DESIGN.md`](../DESIGN.md) („Fabricile fiecă
 - Planeta mare se vede întreagă în privirea de la pornire, pe un ecran de telefon, deasupra orizontului (testat în `sectors.test.ts`). Excepția e Ferrum, care răsare intenționat de după orizont.
 - La rotirea hărții, cerul are nori de jur împrejur, iar în partea opusă planetei mari stă una mică.
 - Formațiunile nu acoperă clădirile, culoarul conductelor, portalul sau locurile meteoriților.
-- Genesis Engine stă în stânga planetei mari, în toate hărțile din *Heart of Creation*, ca inelele să se vadă în privirea de la pornire.
+- Genesis Engine stă în stânga planetei mari, în toate hărțile din *Heart of Creation*, ca inelele să se vadă în privirea de la pornire. În *Living Worlds*, locul ei îl ia Copacul-lume, iar steaua aprinsă rămâne mică, mai sus.
 - Dincolo de marginea texturii, solul se repetă în oglindă: de foarte departe se vede tot asteroidul, fără dungi.
 - Crăpăturile și filoanele ocolesc colonia, ca parcelele și conductele să rămână ușor de citit.
 - Portocaliul cu inel și rază de lumină înseamnă mereu meteorit: cristalele din sectorul 4 sunt purpurii, nu portocalii.

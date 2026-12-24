@@ -162,6 +162,17 @@ La trecerea prin portal, fabricile se reconstruiesc după lumea nouă, cu acelea
 | 7 | Newborn Star | Frozen Moment | Choir Star | Diamond Sun | Genesis Heart | Eclipse Crown |
 | 8 | Moonlit Gate | Yesterday Gate | Silence Gate | Rainbow Gate | Creation Gate | Void Gate |
 
+| # | 12 · Jungle Moon | 13 · Coral Deep | 14 · Mushroom Hollow | 15 · Firefly Marsh | 16 · Pollen Storm | 17 · Butterfly Vale | 18 · The Great Tree |
+|---|---|---|---|---|---|---|---|
+| 1 | Vine Digger | Clam Quarry | Truffle Digger | Frog Dredger | Bee Quarry | Caterpillar Drill | Root Well |
+| 2 | Sunleaf Kiln | Coral Kiln | Puffball Kiln | Reed Furnace | Honey Press | Silk Furnace | Amber Forge |
+| 3 | Pitcher Distillery | Tide Pump | Dewcap Still | Lily Refinery | Honey Fountain | Dewdrop Refinery | Sap Fountain |
+| 4 | Snapjaw Reactor | Eel Reactor | Spore Reactor | Firefly Reactor | Hive Reactor | Cocoon Reactor | Acorn Reactor |
+| 5 | Canopy Tower | Kelp Tower | Toadstool Tower | Willow Tower | Sunflower Tower | Butterfly Mill | Owl Tower |
+| 6 | Orchid Archive | Nautilus Vault | Mycelium Matrix | Dragonfly Loom | Honeycomb Matrix | Chrysalis Vault | Ring Archive |
+| 7 | Jungle Heart | Pearl Moon | Glowcap Heart | Marsh Moon | Queen's Star | Monarch Star | Golden Fruit |
+| 8 | Liana Gate | Whirlpool Gate | Fairy Ring Gate | Mist Gate | Dandelion Gate | Wing Gate | Spring Gate |
+
 ## Nivelurile și stelele
 
 - **Nivel maxim:** 200. **Prețul nivelului următor:** `prețul de deblocare × 1,15^nivel`.
@@ -212,7 +223,7 @@ Câte unul pentru fiecare clădire care produce sau eliberează energie: cele op
 
 ## Sectoarele (nivelurile jocului)
 
-Sectoarele sunt grupate în **sezoane**. Sezonul 1, *The Way Out*, are 5 sectoare și se termină la marginea galaxiei. Sezonul 2, *Heart of Creation*, are 6 sectoare și construcția uriașă descrisă mai jos; se termină în Violet Abyss, în fața unei găuri negre. Panoul Sectors le arată pe sezoane și se deschide la sectorul curent. Propunerile pentru sezoanele următoare sunt în [`docs/SEASONS.md`](SEASONS.md).
+Sectoarele sunt grupate în **sezoane**. Sezonul 1, *The Way Out*, are 5 sectoare și se termină la marginea galaxiei. Sezonul 2, *Heart of Creation*, are 6 sectoare și construcția uriașă descrisă mai jos; se termină în Violet Abyss, în fața unei găuri negre. Sezonul 3, *Living Worlds*, are 7 sectoare, unde fabricile sunt crescute, nu construite, și Copacul-lume. Panoul Sectors le arată pe sezoane și se deschide la sectorul curent. Propunerile pentru sezoanele următoare sunt în [`docs/SEASONS.md`](SEASONS.md).
 
 Un sector are patru etape:
 
@@ -236,6 +247,13 @@ Un sector are patru etape:
 | 9 | Prism Heaven | 100ah | 5.50ah | 26 | 1.10ah | ×1,2 |
 | 10 | The First Light | 1.20ai | 45.0ah | 28 | 9.00ah | ×1,2 |
 | 11 | Violet Abyss | 14.0ai | 300ah | 30 | 60.0ah | ×1,2 |
+| 12 | Jungle Moon | 680ai | 35.0ai | 20 | 11.5ai | ×1,2 |
+| 13 | Coral Deep | 5.00aj | 360ai | 22 | 120ai | ×1,2 |
+| 14 | Mushroom Hollow | 50.0aj | 2.70aj | 24 | 900ai | ×1,2 |
+| 15 | Firefly Marsh | 500aj | 20.0aj | 26 | 6.60aj | ×1,2 |
+| 16 | Pollen Storm | 5.00ak | 150aj | 28 | 50.0aj | ×1,2 |
+| 17 | Butterfly Vale | 50.0ak | 810aj | 30 | 270aj | ×1,2 |
+| 18 | The Great Tree | 500ak | 3.60ak | 32 | 1.20ak | ×1,2 |
 
 După ultimul sector nu mai apare portal: HUD-ul arată „All sectors complete”.
 
@@ -253,6 +271,26 @@ Mecanica sezonului *Heart of Creation*. Toate hărțile terminate lucrează împ
 
 Regulile sunt în `src/game/genesis.ts`, valorile în `balance.ts`, iar desenul în `src/scene/genesisEngine.ts`.
 
+## Copacul-lume și talentele agenților
+
+Mecanica sezonului *Living Worlds*. Aici cresc agenții: ei strâng Sap, iar Sap crește un copac care ține toate lumile.
+
+- **Sap.** Fiecare agent angajat strânge Sap, și cât jocul e închis. Agenții se pot angaja și la clădirile de nivel maxim.
+- **Antrenamentul.** Un agent urcă în nivel cu Stellar Energy, până la 100. Strânge de două ori mai mult la fiecare 10 niveluri. Eticheta „Best” arată unde merită banii acum.
+- **Talentele.** Fiecare agent are unul, iar bonusul lui (25% la nivelul 1, plus câte 1% pe nivel) se adună la toată echipa:
+  - *Swift*: mai mult Sap;
+  - *Strong*: mai multă producție;
+  - *Lucky*: Golden Blooms mai bogate (de 1,5 ori mai puternic decât celelalte două).
+  - Prima alegere e gratuită. O schimbare costă cât un antrenament.
+- **Lăstarii.** Cu Sap crești lăstari. Fiecare înmulțește toată producția cu 1,2, pentru totdeauna.
+- **Părțile.** Fiecare hartă are partea ei, din 8 lăstari: Roots, Trunk, Boughs, Leaves, Buds, Blossoms și Crown. Portalul se deschide doar cu toți meteoriții culeși și partea întreagă.
+- **Golden Bloom.** O floare de aur se deschide pe hartă la 2 minute și jumătate. Atinsă, aduce energie și Sap cât 30 de secunde de producție, plus norocul echipei. Dacă nu o atinge nimeni în 30 de secunde, agenții o culeg singuri și aduc jumătate.
+- **Finalul.** La al 56-lea lăstar, în The Great Tree, copacul înflorește. Producția e atunci de peste 27.000 de ori mai mare decât fără el.
+- Fiecare meteorit cules aduce Sap cât 30 de secunde de producție.
+- Steaua aprinsă în sezonul 2 rămâne pe cer, mică, iar bonusul Genesis Engine se păstrează. Copacul îi ia locul din privirea de la pornire.
+
+Regulile sunt în `src/game/worldTree.ts`, valorile în `balance.ts`, iar desenul în `src/scene/worldTree.ts`.
+
 ## Misiunile, pe capitole
 
 Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata în capitolul curent (de exemplu 4/21). Panoul de misiuni:
@@ -260,7 +298,7 @@ Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata 
 - arată implicit capitolul curent: capitolul 1 = sectorul 1 și așa mai departe;
 - capitolele trecute se deschid din tab-uri, iar cele viitoare au lacăt;
 - fiecare rând are o bară de progres și starea: „Locked”, „In progress” sau „Done”;
-- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena și meteoriții sectorului, iar în *Heart of Creation* și inelul sau nivelul unui avanpost;
+- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena și meteoriții sectorului, iar în *Heart of Creation* și inelul sau nivelul unui avanpost; în *Living Worlds*, partea din copac și antrenamentul unui agent;
 - **upgrade-urile** sunt trepte din Perks;
 - o atingere pe o misiune duce la unitatea ei, iar una pe un upgrade deschide Perks.
 
@@ -277,6 +315,13 @@ Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata 
 | 9 · Every Color at Once | 9 | 5 | 0 |
 | 10 · Let There Be Light | 10 | 5 | 0 |
 | 11 · Song of the Void | 11 | 5 | 0 |
+| 12 · Grown, Not Built | 12 | 5 | 0 |
+| 13 · Under Two Tides | 13 | 5 | 0 |
+| 14 · The Quiet Underground | 14 | 5 | 0 |
+| 15 · Lights in the Reeds | 15 | 5 | 0 |
+| 16 · A Storm of Gold | 16 | 5 | 0 |
+| 17 · A Thousand Wings | 17 | 5 | 0 |
+| 18 · The Tree That Holds the Sky | 18 | 5 | 0 |
 
 Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în salvare.
 
@@ -286,7 +331,7 @@ Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în s
   - butoanele Info (stânga), misiuni și setări (dreapta), cu energia și venitul între ele;
   - butonul sectorului, cu bara etapei curente;
   - trei upgrade-uri recomandate. Atingerea uneia aduce clădirea în față și îi deschide cardul.
-- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți), Genesis (doar în *Heart of Creation*, cu numărul de segmente și avanposturi pe care ți le permiți) și Perks (cu numărul de perkuri pe care ți le permiți).
+- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți), Genesis (doar în *Heart of Creation*, cu numărul de segmente și avanposturi pe care ți le permiți), Tree (doar în *Living Worlds*, cu numărul de agenți pe care îi poți antrena) și Perks (cu numărul de perkuri pe care ți le permiți).
 
 ## Absența
 
@@ -301,7 +346,8 @@ Versiunea 4 adaugă:
 - Antena;
 - meteoriții culeși;
 - agenții angajați, cu starea lor (pornit sau oprit). O salvare fără ei înseamnă că nu e angajat niciunul;
-- Starlight, segmentele forjate și nivelurile avanposturilor. O salvare fără ele începe construcția de la zero.
+- Starlight, segmentele forjate și nivelurile avanposturilor. O salvare fără ele începe construcția de la zero;
+- Sap, lăstarii, nivelurile și talentele agenților. O salvare fără ele începe copacul de la zero.
 
 O salvare din versiunea 3 se citește mai departe, cu progresul păstrat. Preferințele (modul camerei) se salvează separat.
 
@@ -334,12 +380,20 @@ Sub 1.000, numerele apar întregi. Peste, apar cu cel mult trei cifre semnificat
 | Nivelul 9 | +32:15 |
 | Nivelul 10 | +33:09 |
 | Nivelul 11 | +34:39 |
-| **Total** | **298:51** |
+| Nivelul 12 | +32:04 |
+| Nivelul 13 | +29:29 |
+| Nivelul 14 | +29:49 |
+| Nivelul 15 | +30:18 |
+| Nivelul 16 | +33:20 |
+| Nivelul 17 | +32:30 |
+| Nivelul 18 | +37:03 |
+| **Total** | **523:24** |
 
 - În primele 5 minute, între două cumpărări sunt cel mult 30 de secunde.
 - Jucătorul optim lasă Antena și meteoriții la final, când upgrade-urile nu mai merită. Un jucător obișnuit îi cumpără pe parcurs, deci termină ceva mai târziu.
 - După aproximativ o oră, toate clădirile ajung la maxim. Sectoarele 4 și 5 înseamnă mai ales meteoriți, cu ×2 la fiecare sector.
 - Din sectorul 6, creșterea vine din Genesis Engine: segmentele înmulțesc producția, iar avanposturile sunt locul nou în care merg banii.
+- Din sectorul 12, creșterea vine din Copacul-lume, iar banii merg în antrenamentul agenților.
 
 ### Cu agenți
 
@@ -354,6 +408,7 @@ A doua simulare joacă relaxat: jucătorul se uită la joc din când în când, 
 | Nivelul 5 | 109:41 | 111:20 |
 | Nivelul 6 | 138:11 | 140:00 |
 | Nivelul 11 | 298:51 | 301:10 |
+| Nivelul 18 | 523:24 | 589:10 |
 
 Agenții nu fac jocul mai scurt: îl fac mai puțin obositor. Nivelul 1 cere aproximativ 160 de atingeri.
 
@@ -381,7 +436,7 @@ Partea de noapte a unui asteroid, pe ecran vertical. Fiecare unitate are o lumin
 - **Clădirile:**
   - în scenă, modele 3D low-poly din `src/scene/models.ts` (sectorul 1, nucleul și Antena) și `src/scene/factories/` (celelalte sectoare);
   - în meniuri, ilustrațiile din `src/assets/factories/`: SVG pentru sectorul 1, poze ale modelelor pentru celelalte;
-  - fiecare sector are materialele lui: metal vechi, gheață, fier ruginit, obsidian cu rubin, aur cu fildeș, jucării pastel, ceasuri de nisip, instrumente muzicale, curcubeu, marmură cu aur, ametist cu perlă;
+  - fiecare sector are materialele lui: metal vechi, gheață, fier ruginit, obsidian cu rubin, aur cu fildeș, jucării pastel, ceasuri de nisip, instrumente muzicale, curcubeu, marmură cu aur, ametist cu perlă, liane, corali, ciuperci, papură, miere, mătase, lemn cu sevă;
   - primele sunt metalice și rudimentare, ultimele eterice și luminoase.
 
 ## Mai târziu
