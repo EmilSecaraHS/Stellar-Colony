@@ -53,6 +53,40 @@ export const GenesisIcon = ({ size = 20, color = '#e9eefb' }: IconProps) => (
   </Svg>
 );
 
+/** Seva: o picătură cu o frunză în ea. */
+export const SapIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M12 2.5c4 5 6.8 8.4 6.8 12a6.8 6.8 0 0 1-13.6 0c0-3.6 2.8-7 6.8-12Z" fill="currentColor" strokeWidth={1.2} />
+    <Path d="M9.2 15.400c.3 1.7 1.4 2.7 3 2.9" stroke="#1d2c08" strokeWidth={1.7} />
+  </Icon>
+);
+
+/** Copacul-lume: o coroană rotundă, trunchiul și rădăcinile. */
+export const TreeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M12 2.500c3 0 4.8 1.7 5.1 3.9 2.3.5 3.7 2.2 3.7 4.3 0 2.6-2 4.3-4.6 4.300H7.800c-2.6 0-4.6-1.7-4.6-4.3 0-2.1 1.4-3.8 3.7-4.300C7.2 4.2 9 2.5 12 2.500Z" />
+    <Path d="M12 21v-9.500M12 14.500l3.2-3M12 16.500l-3-2.800M7.5 21.500c2-.2 3.5-.8 4.5-2 1 1.2 2.5 1.8 4.5 2" />
+  </Icon>
+);
+
+/** Norocul: un trifoi cu patru foi. */
+export const LuckIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M12 11.500C8 11 6.5 9 7.2 6.800c.7-2 3.4-2.2 4.8 0 1.4-2.2 4.1-2 4.8 0C17.5 9 16 11 12 11.500ZM12 11.500c-.5 4-2.5 5.5-4.7 4.8-2-.7-2.2-3.4 0-4.800M12 11.500c.5 4 2.5 5.5 4.7 4.8 2-.7 2.2-3.4 0-4.8" fill="currentColor" strokeWidth={1.2} />
+    <Path d="M12 12c0 4 .8 6.5 3 9" />
+  </Icon>
+);
+
+/** Floarea de aur: opt petale și un miez alb. */
+export const BloomIcon = ({ size = 20 }: Pick<IconProps, 'size'>) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    {Array.from({ length: 8 }, (_, i) => (
+      <Path key={i} d="M12 12C9.8 8.5 9.9 4 12 1.500c2.1 2.5 2.2 7 0 10.500Z" fill={i % 2 ? '#ffb52e' : '#ffd866'} transform={`rotate(${i * 45} 12 12)`} />
+    ))}
+    <Circle cx="12" cy="12" r="3.2" fill="#fff8dc" />
+  </Svg>
+);
+
 export const ClockIcon = (props: IconProps) => (
   <Icon {...props}>
     <Circle cx="12" cy="12" r="8.5" />

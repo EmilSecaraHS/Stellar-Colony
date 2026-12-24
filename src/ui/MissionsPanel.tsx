@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CORE, SEGMENTS_PER_RING } from '../data/balance';
-import { CHAPTERS, RING_NAMES, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
+import { CORE, SEGMENTS_PER_RING, SHOOTS_PER_PART } from '../data/balance';
+import { CHAPTERS, RING_NAMES, TREE_PARTS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import { ANTENNA, antennaCost, income, levelCost, perkOffer, type GameState, type UnitId } from '../game/engine';
 import { ringsAt, ringSegments } from '../game/genesis';
 import {
@@ -12,15 +12,17 @@ import {
   chapterState,
   missionProgress,
   perkTargetOf,
+  topTraining,
   upgradeProgress,
   upgradeValue,
   type Progress,
 } from '../game/missions';
+import { partsAt, partShoots } from '../game/worldTree';
 import { Bar, Thumb } from './decor';
 import { artOf, METEORITE_ART, type Art } from './art';
 import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
-import { CheckIcon, EnergyIcon, GenesisIcon, LockIcon, MissionsIcon, StarlightIcon } from './icons';
+import { CheckIcon, EnergyIcon, GenesisIcon, LockIcon, MissionsIcon, SapIcon, StarlightIcon, TreeIcon } from './icons';
 import { SectionHead, Sheet } from './panels';
 import { C, display } from './theme';
 import { Txt } from './Txt';
@@ -35,17 +37,21 @@ interface MissionsPanelProps {
   onPerks: () => void;
   /** Deschide panoul Genesis Engine. */
   onGenesis: () => void;
+  /** Deschide panoul Copacului-lume. */
+  onTree: () => void;
   onClose: () => void;
 }
 
 const STATUS_LABEL = { locked: 'Locked', active: 'In progress', done: 'Done' } as const;
 
-/** Iconița unui rând: ilustrația unei unități sau un semn (energia, Genesis Engine, Starlight). */
+/** Iconița unui rând: ilustrația unei unități sau un semn (energia, Genesis Engine, Starlight, copacul, seva). */
 type RowIcon = { art: Art } | keyof typeof SIGNS;
 const SIGNS = {
   energy: <EnergyIcon size={20} color={C.amber} />,
   genesis: <GenesisIcon size={22} color={C.starlight} />,
   starlight: <StarlightIcon size={20} color={C.starlight} />,
+  tree: <TreeIcon size={22} color={C.sap} />,
+  sap: <SapIcon size={20} color={C.sap} />,
 };
 
 interface RowProps {
@@ -172,6 +178,28 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
           progress={progress}
           value={`Lv ${Math.max(1, ...state.outposts)}/${mission.level}`}
           onPress={progress.status === 'active' ? props.onGenesis : undefined}
+        />
+      );
+    case 'part':
+      return (
+        <Row
+          key={key}
+          icon="tree"
+          title={`Grow the ${TREE_PARTS[partsAt(sector) - 1]}`}
+          progress={progress}
+          value={`${partShoots(state)}/${SHOOTS_PER_PART}`}
+          onPress={progress.status === 'active' ? props.onTree : undefined}
+        />
+      );
+    case 'train':
+      return (
+        <Row
+          key={key}
+          icon="sap"
+          title={`Train an agent to level ${mission.level}`}
+          progress={progress}
+          value={`Lv ${topTraining(state)}/${mission.level}`}
+          onPress={progress.status === 'active' ? props.onTree : undefined}
         />
       );
     case 'meteorites':

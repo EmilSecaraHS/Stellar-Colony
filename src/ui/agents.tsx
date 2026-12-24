@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { MAX_LEVEL, type Owner } from '../data/balance';
 import { AGENT_NAMES } from '../data/config';
-import { agentCost, canHire, hireAgent, isHired, isWorking, setWorking } from '../game/agents';
+import { agentCost, canHire, hasWork, hireAgent, isHired, isWorking, setWorking } from '../game/agents';
 import { OWNERS, type GameState } from '../game/engine';
 import { agentGearOf, type AgentGear } from '../scene/sectors';
 import { LIGHT, nameOf } from './factories';
@@ -76,6 +76,66 @@ function Gear({ shape, color }: { shape: AgentGear['shape']; color: string }) {
           <Path d="M7 22C2 21 .5 17 .8 13c3 1 6 3 6.7 6ZM33 22c5-1 6.5-5 6.2-9-3 1-6 3-6.7 6Z" fill={color} />
         </>
       );
+    case 'leaf':
+      return (
+        <>
+          <Path d="M3 17C6 8 14 4.5 22 6c7 1.3 12 5 15 11-11 2.5-23 2.5-34 0Z" fill={color} />
+          <Path d="M7 15.500c8-5 17-6.5 26-.5M20 9.5 22 2.5" fill="none" stroke="#2f7a2c" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'snorkel':
+      return (
+        <>
+          <Rect x="8" y="16.5" width="24" height="15" rx="6" fill="none" stroke={color} strokeWidth="2.8" />
+          <Path d="M35 29V9c0-3 3-4 4-2" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />
+          <Path d="M10 13.500h20" stroke={color} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    case 'mushroom':
+      return (
+        <>
+          <Path d="M3.5 17C4 8 11 3 20 3s16 5 16.5 14Z" fill={color} />
+          <Circle cx="13" cy="10.5" r="2.5" fill="#fff4dc" />
+          <Circle cx="21.5" cy="7" r="2.2" fill="#fff4dc" />
+          <Circle cx="28.5" cy="12" r="2.7" fill="#fff4dc" />
+        </>
+      );
+    case 'frog':
+      return (
+        <>
+          <Path d="M6 18C6 10 12 7.5 20 7.500S34 10 34 18Z" fill={color} />
+          <Circle cx="11.5" cy="7.5" r="4.8" fill={color} />
+          <Circle cx="28.5" cy="7.5" r="4.8" fill={color} />
+          <Circle cx="11.5" cy="7" r="2.2" fill="#142a16" />
+          <Circle cx="28.5" cy="7" r="2.2" fill="#142a16" />
+        </>
+      );
+    case 'bee':
+      return (
+        <>
+          <Path d="M7 21C1 19-1 14 1 10c4 1 6.5 4 7 8ZM33 21c6-2 8-7 6-11-4 1-6.5 4-7 8Z" fill="#eaf6ff" opacity="0.9" />
+          <Path d="M9 16.500C10 9.5 14.5 7 20 7s10 2.5 11 9.500Z" fill={color} />
+          <Path d="M13.5 9.5 9 2.500M26.5 9.5 31 2.500M17 7.200v9M23 7.200v9" stroke="#33231a" strokeWidth="2.4" strokeLinecap="round" />
+          <Circle cx="9" cy="2.8" r="2.2" fill={color} />
+          <Circle cx="31" cy="2.8" r="2.2" fill={color} />
+        </>
+      );
+    case 'butterfly':
+      return (
+        <>
+          <Path d="M8 24C0 22-1.5 11 1 5c6 0 10 6 9.5 12ZM32 24c8-2 9.5-13 7-19-6 0-10 6-9.5 12Z" fill={color} />
+          <Path d="M7 30c-5 1-7 5-5 8 4 0 7-3 7.5-6ZM33 30c5 1 7 5 5 8-4 0-7-3-7.5-6Z" fill={color} />
+          <Path d="M16 15.5 12.5 5M24 15.5 27.5 5" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        </>
+      );
+    case 'sprout':
+      return (
+        <>
+          <Path d="M8 17C9 11.5 14 10 20 10s11 1.5 12 7Z" fill="#a5733f" />
+          <Path d="M20 11V6" stroke="#7a5230" strokeWidth="2.4" strokeLinecap="round" />
+          <Path d="M20 7C13 8.5 9 5.5 8 .8c6-.8 11 1.2 12 6.200ZM20 7c7 1.5 11-1.5 12-6.200C26 0 21 2 20 7Z" fill={color} />
+        </>
+      );
   }
 }
 
@@ -140,11 +200,11 @@ export function AgentControl({ owner, state, onAct }: ControlProps) {
   );
 }
 
-/** Agentul în cardul clădirii lui, sub butonul de upgrade. Clădirea blocată sau la maxim nu mai are nevoie de unul. */
+/** Agentul în cardul clădirii lui, sub butonul de upgrade. Clădirea blocată sau la maxim nu are nevoie de unul (pe planetele vii, da: strânge sevă). */
 export function AgentRow({ owner, state, onAct }: ControlProps) {
   const level = state.levels[owner];
   const hired = isHired(state, owner);
-  if (level === 0 || (level >= MAX_LEVEL && !hired)) return null;
+  if (!hired && !hasWork(state, owner)) return null;
   const working = isWorking(state, owner);
   return (
     <View style={styles.row}>
@@ -153,7 +213,7 @@ export function AgentRow({ owner, state, onAct }: ControlProps) {
         <Txt style={styles.name}>{AGENT_NAMES[owner]}</Txt>
         <Txt style={styles.sub}>{!hired ? 'Autopilot' : level >= MAX_LEVEL ? 'Job done' : working ? 'Working' : 'Paused'}</Txt>
       </View>
-      {level < MAX_LEVEL && <AgentControl owner={owner} state={state} onAct={onAct} />}
+      {(level < MAX_LEVEL || !hired) && <AgentControl owner={owner} state={state} onAct={onAct} />}
     </View>
   );
 }

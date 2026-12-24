@@ -32,6 +32,11 @@ export function WelcomeDialog({ report, onClose }: WelcomeDialogProps) {
             Your outposts sent <Txt style={styles.starlight}>+{formatAmount(report.starlight)} Starlight</Txt>.
           </Txt>
         )}
+        {report.sap.gte(1) && (
+          <Txt style={styles.p}>
+            Your agents gathered <Txt style={styles.sap}>+{formatAmount(report.sap)} Sap</Txt>.
+          </Txt>
+        )}
         {waiting.gte(1) && <Txt style={[styles.p, styles.small]}>{formatAmount(waiting)} more is waiting in storage.</Txt>}
         {report.lost.gte(1) && (
           <Txt style={[styles.p, styles.small]}>{formatAmount(report.lost)} was lost because storage was full. Storage perks hold more.</Txt>
@@ -59,5 +64,6 @@ const styles = StyleSheet.create({
   p: { fontSize: 16, lineHeight: 22.4, marginBottom: 12, textAlign: 'center' },
   strong: { fontWeight: '700', color: C.amber2 },
   starlight: { fontWeight: '700', color: C.starlight },
+  sap: { fontWeight: '700', color: C.sap },
   small: { fontSize: 13.6, lineHeight: 19, color: C.textDim },
 });

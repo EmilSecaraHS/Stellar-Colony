@@ -2,10 +2,10 @@ import { useRef, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path } from 'react-native-svg';
 import { SECTOR_BOOST } from '../data/balance';
-import { LEVELS, RING_NAMES, SEASONS } from '../data/config';
+import { LEVELS, RING_NAMES, SEASONS, TREE_PARTS } from '../data/config';
 import { isPortalOpen, sectorProgress, type GameState } from '../game/engine';
 import { Bar } from './decor';
-import { formatAmount } from './format';
+import { formatAmount, formatMultiplier } from './format';
 import { Modal, Overlay, PrimaryButton } from './panels';
 import { C, display } from './theme';
 import { Txt } from './Txt';
@@ -85,6 +85,59 @@ export function SectorGlyph({ index, current }: { index: number; current: boolea
       <Path d="M9 25l3 3v7H6v-7Z" fill="#a060ff" />
       <Path d="M30 27l2.5 2.5V36h-5v-6.5Z" fill="#d8a0ff" />
     </G>,
+    // Luna junglei: trei frunze mari dintr-o tulpină.
+    <G key="11">
+      <Path d="M20 35V17" stroke="#8a5c34" strokeWidth="2.6" strokeLinecap="round" />
+      <Path d="M20 24C10 25 5 19 4 11c9 0 15 4 16 13Z" fill="#3f9a3c" />
+      <Path d="M20 24c10 1 15-5 16-13-9 0-15 4-16 13Z" fill="#5fc04a" />
+      <Path d="M20 19c-5-4-5-10 0-15 5 5 5 11 0 15Z" fill="#b4e85a" />
+    </G>,
+    // Adâncul de coral: un coral cu bule.
+    <G key="12">
+      <Path d="M20 35V17M20 28c-6 0-9-4-9-11M20 24c6 0 9-4 9-10M11 21c-3 0-5-2-5-5M29 19c3 0 5-2 5-5" fill="none" stroke="#ff7a6c" strokeWidth="3.6" strokeLinecap="round" />
+      <Circle cx="19" cy="9" r="2.6" fill="none" stroke="#a8ecff" strokeWidth="1.6" />
+      <Circle cx="24.5" cy="5" r="1.6" fill="none" stroke="#a8ecff" strokeWidth="1.4" />
+    </G>,
+    // Valea ciupercilor: una mare și una mică.
+    <G key="13">
+      <Path d="M14.5 20h8c-1 6-1 10 1 14h-10c2-4 2-8 1-14Z" fill="#ffeecb" />
+      <Path d="M4.5 21C5 11 11 6 18.5 6S32 11 32.5 21c-9 2.5-19 2.5-28 0Z" fill="#ff8a3c" />
+      <Circle cx="13" cy="14" r="2.3" fill="#fff4dc" />
+      <Circle cx="21" cy="11" r="2" fill="#fff4dc" />
+      <Circle cx="26" cy="17" r="2.1" fill="#fff4dc" />
+      <Path d="M29 29h4v6h-4Z" fill="#ffeecb" />
+      <Path d="M25 30c.5-4 3-6 6-6s5.5 2 6 6Z" fill="#d9552b" />
+    </G>,
+    // Mlaștina licuricilor: papură și lumini.
+    <G key="14">
+      <Path d="M14 35V13M23 35V19" stroke="#4e9a68" strokeWidth="2.2" strokeLinecap="round" />
+      <Path d="M14 8v9M23 15v7" stroke="#8a6248" strokeWidth="5" strokeLinecap="round" />
+      <Path d="M5 35h30" stroke="#2f8a90" strokeWidth="2.4" strokeLinecap="round" />
+      <Circle cx="30" cy="10" r="2.8" fill="#e4ff7a" />
+      <Circle cx="31.5" cy="24" r="2" fill="#e4ff7a" />
+      <Circle cx="7" cy="22" r="1.8" fill="#e4ff7a" />
+    </G>,
+    // Furtuna de polen: o albină.
+    <G key="15">
+      <Path d="M18 15C12 13 10 7 13 4c5 0 8 5 7 10ZM23 15c0-6 4-10 9-8 1 4-3 9-8 9Z" fill="#eaf6ff" opacity="0.92" />
+      <Ellipse cx="20" cy="23" rx="12.5" ry="8.5" fill="#ffc42e" />
+      <Path d="M16 15.300v15.400M22.5 14.700v16.6" stroke="#33231a" strokeWidth="3.6" />
+      <Circle cx="29" cy="21.5" r="1.5" fill="#33231a" />
+    </G>,
+    // Valea fluturilor.
+    <G key="16">
+      <Path d="M19 20C13 5 5 6 4 12c-1 7 7 11 15 9ZM21 20c6-15 14-14 15-8 1 7-7 11-15 9Z" fill="#ff7fbf" />
+      <Path d="M19 21c-8 0-12 5-10 9 3 4 9-1 10-8ZM21 21c8 0 12 5 10 9-3 4-9-1-10-8Z" fill="#3fd0c4" />
+      <Path d="M20 13v17M20 13l-4-7M20 13l4-7" stroke="#2a2340" strokeWidth="2.2" strokeLinecap="round" />
+    </G>,
+    // Marele Copac.
+    <G key="17">
+      <Path d="M18 21h4c0 7 1 10 5 14H13c4-4 5-7 5-14Z" fill="#a5733f" />
+      <Path d="M20 4c5 0 8 3 8.5 6.5 4 .8 6.5 3.5 6.5 7 0 4.5-4 7-8 7H13c-4 0-8-2.5-8-7 0-3.5 2.5-6.2 6.5-7C12 7 15 4 20 4Z" fill="#7cc04a" />
+      <Circle cx="13" cy="16" r="2" fill="#ffd3e4" />
+      <Circle cx="21" cy="11" r="2" fill="#ffcf4d" />
+      <Circle cx="28" cy="18" r="2" fill="#ffd3e4" />
+    </G>,
   ];
   return (
     <View style={[styles.glyph, current && styles.glyphCurrent]}>
@@ -152,9 +205,10 @@ export function SectorMap({ state, onShowPortal, onClose }: SectorMapProps) {
                           </Txt>
                           <Txt style={styles.stopSub}>
                             Goal {formatAmount(level.checkpoint)} · {level.meteorites.count} meteorites
-                            {i > 0 && ` · output ×${SECTOR_BOOST ** i}`}
+                            {i > 0 && ` · output ×${formatMultiplier(SECTOR_BOOST ** i)}`}
                           </Txt>
                           {season.genesis && <Txt style={styles.stopRing}>Builds the {RING_NAMES[k]}</Txt>}
+                          {season.tree && <Txt style={[styles.stopRing, { color: C.sap }]}>Grows the {TREE_PARTS[k]}</Txt>}
                           {status === 'current' && <Bar fill={sectorProgress(state)} height={6} radius={3} track={C.hull3} color={C.amber} style={styles.stopBar} />}
                         </View>
                         <Txt style={[styles.stopState, status === 'current' && styles.stateCurrent, status === 'done' && styles.stateDone]}>{label}</Txt>

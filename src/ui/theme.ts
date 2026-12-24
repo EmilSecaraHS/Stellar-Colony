@@ -39,6 +39,8 @@ export const C = {
   portal: '#8f7bff',
   /** Starlight: moneda Genesis Engine. */
   starlight: '#8fe9ff',
+  /** Seva: moneda Copacului-lume. */
+  sap: '#bef264',
 } as const;
 
 /** Chakra Petch, pentru cifre, titluri și butoane. Fiecare grosime e un font separat în React Native. */

@@ -1,6 +1,6 @@
 // Cardurile pentru finalul sectorului: Antena (ultima unitate) și meteoriții de cules.
 import { FACTORIES } from '../data/balance';
-import { RING_NAMES } from '../data/config';
+import { RING_NAMES, TREE_PARTS } from '../data/config';
 import {
   ANTENNA,
   antennaCost,
@@ -12,10 +12,12 @@ import {
   isAntennaAvailable,
   meteoriteCost,
   meteoriteCount,
+  meteoriteSap,
   meteoriteStarlight,
   type GameState,
 } from '../game/engine';
 import { isRingDone, ringsAt } from '../game/genesis';
+import { isPartDone, partsAt } from '../game/worldTree';
 import { AnchoredCard } from './AnchoredCard';
 import { BuyButton, BuyText, buyEnergy, CardBar, CardNote, CardTitle } from './cardParts';
 import { nameOf } from './factories';
@@ -38,10 +40,10 @@ function HarvestBar({ state }: { state: GameState }) {
   return <CardBar fill={done / count} text={`${done}/${count}`} />;
 }
 
-/** Ce mai cere sectorul ca să se termine, după Antenă: meteoriții și, în Heart of Creation, inelul lui. */
+/** Ce mai cere sectorul ca să se termine, după Antenă: meteoriții și inelul din Genesis Engine sau partea din Copacul-lume. */
 export function finishText(state: GameState): string {
-  const ring = isRingDone(state) ? '' : ` and finish the ${RING_NAMES[ringsAt(state.sector) - 1]}`;
-  return `Harvest them all${ring} to ${hasNextSector(state) ? 'open the portal' : 'finish the season'}.`;
+  const work = !isRingDone(state) ? ` and finish the ${RING_NAMES[ringsAt(state.sector) - 1]}` : !isPartDone(state) ? ` and grow the ${TREE_PARTS[partsAt(state.sector) - 1]}` : '';
+  return `Harvest them all${work} to ${hasNextSector(state) ? 'open the portal' : 'finish the season'}.`;
 }
 
 /** Antena: se construiește o dată pe sector, după ultima fabrică, și deschide etapa meteoriților. */
@@ -90,6 +92,7 @@ export function MeteoriteCard({ state, index, anchor, bounds, onAct, onClose }: 
       <CardTitle level="Meteorite" name="Stellar ore inside" />
       <HarvestBar state={state} />
       {cost && meteoriteStarlight(state) > 0 && <CardNote>+{formatAmount(meteoriteStarlight(state))} Starlight</CardNote>}
+      {cost && meteoriteSap(state) > 0 && <CardNote>+{formatAmount(meteoriteSap(state))} Sap</CardNote>}
       <BuyButton
         ready={canBuy}
         disabled={cost === null}

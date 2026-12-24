@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACTORIES, type Owner } from '../data/balance';
-import { LEVELS, RING_NAMES } from '../data/config';
+import { LEVELS, RING_NAMES, TREE_PARTS } from '../data/config';
 import {
   ANTENNA,
+  income,
   isAntennaAvailable,
   isPortalOpen,
   markSeen,
@@ -15,6 +16,7 @@ import {
 } from '../game/engine';
 import { canForge, genesisBoost, isGenesisDone, isGenesisOpen, isRingDone, outpostCount, ringsAt } from '../game/genesis';
 import type { LoadStatus } from '../game/session';
+import { bloomSeconds, canGrow, isBloomOpen, isPartDone, isTreeDone, isTreeOpen, partsAt, pickBloom, sapRate, shootBoost } from '../game/worldTree';
 import { watchBack } from '../platform/back';
 import { useLocalTools } from '../platform/localTools';
 import { deviceStorage } from '../platform/storage';
@@ -27,9 +29,9 @@ import { FactoryCard } from './FactoryCard';
 import { loreOf, nameOf } from './factories';
 import { countOutpostUpgrades, GenesisPanel } from './GenesisPanel';
 import { AntennaCard, finishText, MeteoriteCard } from './GoalCards';
-import { formatRate } from './format';
+import { formatAmount, formatMultiplier, formatRate } from './format';
 import { Hud } from './Hud';
-import { AgentsIcon, CloseIcon, CompassIcon, GenesisIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
+import { AgentsIcon, BloomIcon, CloseIcon, CompassIcon, GenesisIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon, TreeIcon } from './icons';
 import { InfoPanel } from './InfoPanel';
 import { meteoriteSpots } from './mapLayout';
 import { MissionsPanel } from './MissionsPanel';
@@ -41,12 +43,13 @@ import { SectorMap } from './SectorMap';
 import { SettingsPanel } from './SettingsPanel';
 import { isUnit, meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from './targets';
 import { C, display } from './theme';
+import { countTrainings, TreePanel } from './TreePanel';
 import { Txt } from './Txt';
 import { useGame } from './useGame';
 import { Warp, WARP_MS } from './Warp';
 import { WelcomeDialog } from './WelcomeDialog';
 
-type Panel = 'agents' | 'genesis' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
+type Panel = 'agents' | 'genesis' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings' | 'tree';
 
 interface OpenCard {
   target: TargetId;
@@ -66,18 +69,19 @@ interface Toast {
 }
 
 const TOAST_MS = 5200;
-/** Cât se vede cerul liber când se termină un inel, înainte să vină mesajul peste el. */
-const RING_SHOW_MS = 2000;
+/** Cât se vede cerul liber când se termină un inel sau o parte a copacului, înainte să vină mesajul peste el. */
+const SKY_SHOW_MS = 2000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul, Genesis Engine. */
+/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul, Genesis Engine, copacul. */
 interface Seen {
   unlocked: Set<Owner>;
   sector: number;
   antenna: boolean;
   portal: boolean;
   segments: number;
+  shoots: number;
 }
 
 /** Următorul meteorit de cules: cel mai aproape de nucleu dintre cei rămași. */
@@ -212,7 +216,7 @@ export function App() {
     if (__DEV__ && game) (globalThis as unknown as { colonyGame?: Pick<typeof game, 'act' | 'getState'> }).colonyGame = { act: game.act, getState: game.getState };
   }, [game?.act, game?.getState]);
 
-  /** Butonul sectorului din HUD duce la pasul următor: Antena, un meteorit, inelul sau portalul. */
+  /** Butonul sectorului din HUD duce la pasul următor: Antena, un meteorit, inelul, copacul sau portalul. */
   const showObjective = useCallback(() => {
     if (!state) return;
     const stage = sectorStage(state);
@@ -221,13 +225,14 @@ export function App() {
       const next = nextMeteorite(state);
       if (next) void focusAndOpen(next);
     } else if (stage === 'ring') openPanel('genesis');
+    else if (stage === 'tree') openPanel('tree');
     else if (stage === 'portal') void focusAndOpen(PORTAL_ID);
     else openPanel('sectors');
   }, [state, focusAndOpen, openPanel]);
 
-  // Mesajul unui inel terminat vine abia după ce se aprinde inelul pe cer.
-  const ringTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(ringTimer.current), []);
+  // Mesajul unui inel terminat (sau al unei părți din copac) vine abia după ce se vede pe cer.
+  const skyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(skyTimer.current), []);
 
   // Povestea urcă odată cu cifrele: o fabrică nouă își spune povestea, Antena anunță meteoriții,
   // portalul se arată când se deschide, iar un sector nou își anunță bonusul.
@@ -236,26 +241,29 @@ export function App() {
     const unlocked = new Set(FACTORIES.filter((f) => state.levels[f.id] > 0).map((f) => f.id));
     const portal = isPortalOpen(state);
     const before = seen.current;
-    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal, segments: state.segments };
+    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal, segments: state.segments, shoots: state.shoots };
     if (!before) return;
     const fresh = [...unlocked].find((id) => !before.unlocked.has(id));
     if (fresh) showToast(nameOf(fresh, state.sector), loreOf(fresh, state.sector));
     if (state.antenna && !before.antenna && state.sector === before.sector) {
       showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony. ${finishText(state)}`);
     }
-    // Un inel terminat se vede pe cer: panoul se închide și camera revine la privirea de la pornire.
+    // Un inel terminat sau o parte a copacului se vede pe cer: panoul se închide și camera revine la privirea de la pornire.
     const ringDone = state.segments > before.segments && state.sector === before.sector && isRingDone(state);
+    const partDone = state.shoots > before.shoots && state.sector === before.sector && isPartDone(state);
     const opened = portal && !before.portal;
-    if (ringDone) {
+    if (ringDone || partDone) {
       setPanel(null);
       mapRef.current?.resetCamera();
-      const boost = `All output is now ×${formatRate(genesisBoost(state))}.`;
-      clearTimeout(ringTimer.current);
-      ringTimer.current = setTimeout(() => {
-        if (isGenesisDone(state)) showToast('A new star is burning', `The Genesis Engine is complete, and the colony has lit a star of its own. ${boost}`);
-        else showToast(`${RING_NAMES[ringsAt(state.sector) - 1]} complete`, opened ? `${boost} The portal to ${LEVELS[state.sector + 1].name} is open.` : boost);
+      const boost = ringDone ? `All output is now ×${formatRate(genesisBoost(state))}.` : `The World Tree now makes all output ×${formatRate(shootBoost(state))}.`;
+      const name = ringDone ? RING_NAMES[ringsAt(state.sector) - 1] : TREE_PARTS[partsAt(state.sector) - 1];
+      clearTimeout(skyTimer.current);
+      skyTimer.current = setTimeout(() => {
+        if (ringDone && isGenesisDone(state)) showToast('A new star is burning', `The Genesis Engine is complete, and the colony has lit a star of its own. ${boost}`);
+        else if (partDone && isTreeDone(state)) showToast('The World Tree is in bloom', `From its roots to its crown, every world now holds on to one tree, and your colony planted it. ${boost}`);
+        else showToast(ringDone ? `${name} complete` : `${name} grown`, opened ? `${boost} The portal to ${LEVELS[state.sector + 1].name} is open.` : boost);
         if (opened) void mapRef.current?.focus(PORTAL_ID);
-      }, RING_SHOW_MS);
+      }, SKY_SHOW_MS);
     } else if (opened) {
       showToast('Portal open', `Tap the portal to travel to ${LEVELS[state.sector + 1].name}.`);
       void mapRef.current?.focus(PORTAL_ID);
@@ -265,11 +273,19 @@ export function App() {
       showToast(
         `Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`,
         isGenesisOpen({ sector: before.sector })
-          ? `${LEVELS[state.sector - 1].name} now sends Starlight too. Forge the ${ring} next. Every building makes ×${2 ** state.sector}.`
+          ? `${LEVELS[state.sector - 1].name} now sends Starlight too. Forge the ${ring} next. Every building makes ×${formatMultiplier(2 ** state.sector)}.`
           : `This is where stars are born. Your ${outpostCount(state)} finished worlds send Starlight: open Genesis and forge the ${ring}.`,
       );
+    } else if (state.sector > before.sector && isTreeOpen(state)) {
+      const part = TREE_PARTS[partsAt(state.sector) - 1];
+      showToast(
+        `Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`,
+        isTreeOpen({ sector: before.sector })
+          ? `Grow the ${part} of the World Tree next. Every building makes ×${formatMultiplier(2 ** state.sector)}.`
+          : `Your star woke the living worlds. Here nothing is built, it is grown: your agents gather Sap. Open Tree and grow the ${part}.`,
+      );
     } else if (state.sector > before.sector) {
-      showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `The factories were rebuilt for this world, at the same levels. Every building now makes ×${2 ** state.sector}.`);
+      showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `The factories were rebuilt for this world, at the same levels. Every building now makes ×${formatMultiplier(2 ** state.sector)}.`);
     }
   }, [state, showToast]);
 
@@ -324,6 +340,17 @@ export function App() {
   const hirableAgents = countHirableAgents(state);
   const outpostUpgrades = countOutpostUpgrades(state);
   const forgeReady = canForge(state);
+  const trainings = countTrainings(state);
+  const growReady = canGrow(state);
+  const bloomOpen = isBloomOpen(state);
+  /** Floarea de aur de pe hartă: jucătorul o culege și vede ce a adus. */
+  const pickGoldenBloom = () => {
+    const now = game.getState();
+    if (!isBloomOpen(now)) return;
+    const seconds = bloomSeconds(now, true);
+    game.act((current) => pickBloom(current, income(current)));
+    showToast('Golden Bloom', `+${formatAmount(income(now).times(seconds))} Stellar Energy and +${formatAmount(sapRate(now) * seconds)} Sap.`);
+  };
   const cardProps = card && { state, anchor: card.anchor, bounds: card.bounds, onAct: game.act, onClose: closeCard };
   const openIndex = card ? meteoriteIndex(card.target) : null;
 
@@ -396,6 +423,16 @@ export function App() {
           </MapButton>
         </View>
 
+        {/* Floarea de aur: apare din când în când pe planetele vii și așteaptă o atingere. */}
+        {bloomOpen && (
+          <Appear rise={10} style={styles.bloomSpot}>
+            <Pressable onPress={pickGoldenBloom} accessibilityRole="button" accessibilityLabel="Pick the Golden Bloom" hitSlop={6} style={({ pressed }) => [styles.bloom, pressed && styles.bloomPressed]}>
+              <BloomIcon size={46} />
+              <Glow inset={0} radius={34} color={C.amber2} haze="rgba(255, 210, 122, 0.55)" />
+            </Pressable>
+          </Appear>
+        )}
+
         {localMap}
 
         {hint && !localMap && (
@@ -447,6 +484,23 @@ export function App() {
             {forgeReady && <Glow inset={0} radius={12} color={C.starlight} haze="rgba(143, 233, 255, 0.45)" />}
           </Pressable>
         )}
+        {isTreeOpen(state) && (
+          <Pressable
+            onPress={() => openPanel('tree')}
+            accessibilityRole="button"
+            accessibilityLabel={growReady ? 'Tree, a shoot is ready to grow' : trainings > 0 ? `Tree, ${trainings} agents can be trained` : 'Tree'}
+            style={({ pressed }) => [styles.dockButton, pressed && styles.dockPressed]}
+          >
+            <TreeIcon size={23} color={C.sap} />
+            <Txt style={styles.dockText}>Tree</Txt>
+            {trainings > 0 && (
+              <View style={styles.count}>
+                <Txt style={styles.countText}>{trainings}</Txt>
+              </View>
+            )}
+            {growReady && <Glow inset={0} radius={12} color={C.sap} haze="rgba(190, 242, 100, 0.45)" />}
+          </Pressable>
+        )}
         <Pressable
           onPress={() => openPanel('perks')}
           accessibilityRole="button"
@@ -465,10 +519,11 @@ export function App() {
 
       {panel === 'agents' && <AgentsPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'genesis' && isGenesisOpen(state) && <GenesisPanel state={state} onAct={game.act} onClose={closeAll} />}
+      {panel === 'tree' && isTreeOpen(state) && <TreePanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'perks' && <PerksPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'info' && <InfoPanel state={state} onPick={focusAndOpen} onClose={closeAll} />}
       {panel === 'missions' && (
-        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onGenesis={() => openPanel('genesis')} onClose={closeAll} />
+        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onGenesis={() => openPanel('genesis')} onTree={() => openPanel('tree')} onClose={closeAll} />
       )}
       {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll}>{tools.settings?.(localGame)}</SettingsPanel>}
       {panel === 'sectors' && <SectorMap state={state} onShowPortal={() => void focusAndOpen(PORTAL_ID)} onClose={closeAll} />}
@@ -536,6 +591,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(12, 18, 34, 0.88)',
   },
   mapButtonPressed: { backgroundColor: C.hull3 },
+  // Deasupra butoanelor camerei, la îndemâna degetului mare.
+  bloomSpot: { position: 'absolute', right: 10, bottom: 168, zIndex: 3 },
+  bloom: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.amber, borderRadius: 34, backgroundColor: 'rgba(38, 27, 8, 0.9)' },
+  bloomPressed: { backgroundColor: 'rgba(90, 64, 16, 0.95)' },
   // Indiciul stă în stânga, lângă butoanele hărții, și se rupe pe rânduri dacă nu încape.
   hint: {
     position: 'absolute',
