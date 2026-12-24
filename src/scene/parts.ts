@@ -3,9 +3,11 @@
 import {
   BoxGeometry,
   CircleGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   Mesh,
@@ -138,6 +140,32 @@ export function still(group: Group, ...meshes: Mesh[]) {
     byMaterial.set(material, [...(byMaterial.get(material) ?? []), geometry]);
   }
   for (const [material, list] of byMaterial) group.add(new Mesh(list.length > 1 ? mergeGeometries(list) : list[0], material));
+}
+
+/** Materialul comun al pieselor cu multe culori: culoarea stă în vârfuri. */
+const MOSAIC = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
+shared.set('mosaic', MOSAIC);
+
+/**
+ * Ca `moving`, pentru piese de multe culori (doar materiale `solid`, fără lumină): toate se lipesc într-o singură
+ * bucată, deci se desenează dintr-o dată, oricâte culori ar avea.
+ */
+export function mosaic(parent: Group, y: number, ...meshes: Mesh[]): Group {
+  const list = meshes.map((mesh) => {
+    mesh.updateMatrix();
+    const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    geometry.applyMatrix4(mesh.matrix);
+    const { r, g, b }: Color = (mesh.material as MeshLambertMaterial).color;
+    const count = geometry.getAttribute('position').count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+    return geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  });
+  const group = new Group();
+  group.position.y = y;
+  group.add(new Mesh(mergeGeometries(list), MOSAIC));
+  parent.add(group);
+  return group;
 }
 
 /** Un grup de piese care se mișcă împreună, în jurul unui punct. */

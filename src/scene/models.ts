@@ -25,9 +25,15 @@ import { LOD_DISTANCE } from '../data/config';
 import { ANTENNA, type UnitId } from '../game/engine';
 import { LIGHT } from '../ui/factories';
 import { CRIMSON } from './factories/crimson';
+import { DAWN } from './factories/dawn';
 import { FROST } from './factories/frost';
+import { HALLS } from './factories/halls';
 import { IRON } from './factories/iron';
+import { NURSERY } from './factories/nursery';
+import { PRISM } from './factories/prism';
 import { RIM } from './factories/rim';
+import { RUINS } from './factories/ruins';
+import { VIOLET } from './factories/violet';
 import { glow, part, solid, type Builder, type Building } from './parts';
 import { swirlTexture } from './textures';
 
@@ -59,6 +65,12 @@ const METALS: readonly Metal[] = [
   { steel: '#a8562e', dark: '#2c2e37', white: '#b1b7c3' },
   { steel: '#cf7d50', dark: '#43252f', white: '#e8294f' },
   { steel: '#e9b54c', dark: '#3a3670', white: '#f3e9d0' },
+  { steel: '#f4a6c6', dark: '#6d5590', white: '#fff1de' },
+  { steel: '#c78e42', dark: '#51391f', white: '#efdcb2' },
+  { steel: '#8698ff', dark: '#1d2872', white: '#e6eaff' },
+  { steel: '#8fd4ff', dark: '#6b77ad', white: '#ffffff' },
+  { steel: '#f2c04c', dark: '#96763a', white: '#fffaf0' },
+  { steel: '#a06cf0', dark: '#38215f', white: '#efe4ff' },
 ];
 
 /** Silueta de departe: o cutie cu culoarea clădirii și o lumină deasupra. */
@@ -361,6 +373,12 @@ const SECTOR_BUILDERS: readonly (readonly Builder[])[] = [
   IRON,
   CRIMSON,
   RIM,
+  NURSERY,
+  RUINS,
+  HALLS,
+  PRISM,
+  DAWN,
+  VIOLET,
 ];
 
 function build(unit: UnitId, sector: number): Building {

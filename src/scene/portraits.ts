@@ -1,5 +1,6 @@
 // Pozele fabricilor pentru meniuri, făcute din modelele 3D. Unealtă de dezvoltare, doar în browser: nu ajunge în
-// jocul publicat. Se folosește din consolă, cu `node scripts/portraits.mjs` pornit: `await colonyPortraits()`.
+// jocul publicat. Se folosește din consolă, cu `node scripts/portraits.mjs` pornit: `await colonyPortraits()`, sau
+// doar pentru sectorul 6: `node scripts/portraits.mjs 6` și `await colonyPortraits(6)`.
 import { AdditiveBlending, Box3, CircleGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { FACTORIES } from '../data/balance';
 import { LEVELS } from '../data/config';
@@ -15,14 +16,15 @@ const RECEIVER = 'http://127.0.0.1:8099';
 
 const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('fără imagine'))), 'image/png'));
 
-/** Pozează fabricile sectoarelor 2–5 și le trimite scriptului, care le scrie în src/assets/factories. */
-export async function takePortraits(): Promise<number> {
+/** Pozează fabricile sectoarelor de la 2 încolo (sau doar ale lui `only`) și le trimite scriptului, care le scrie în src/assets/factories. */
+export async function takePortraits(only?: number): Promise<number> {
   const canvas = document.createElement('canvas');
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
   let count = 0;
   for (let sector = 1; sector < LEVELS.length; sector++) {
+    if (only !== undefined && only !== sector + 1) continue;
     const look = lookOf(sector);
     for (const { id } of FACTORIES) {
       const scene = new Scene();

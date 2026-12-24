@@ -20,7 +20,7 @@ import { LIGHT } from '../ui/factories';
 import type { Point } from '../ui/mapLayout';
 import type { Owner } from '../data/balance';
 import { agentGearOf, type AgentGear } from './sectors';
-import { around, ball, box, cone, dome, hoop, solid, strut, tube, turned } from './parts';
+import { around, ball, box, cone, dome, hoop, ring, solid, strut, tube, turned } from './parts';
 import { placeOnSurface } from './world';
 
 /** Mai mari decât ar cere scara clădirilor, ca să se vadă și de sus. */
@@ -81,6 +81,18 @@ const GEAR: Record<AgentGear['shape'], () => BufferGeometry> = {
   horns: () => merged(strut(M, 0.034, [-0.09, 0.34, 0], [-0.17, 0.45, 0], 0.022), strut(M, 0.022, [-0.17, 0.445, 0], [-0.12, 0.55, 0], 0.003), strut(M, 0.034, [0.09, 0.34, 0], [0.17, 0.45, 0], 0.022), strut(M, 0.022, [0.17, 0.445, 0], [0.12, 0.55, 0], 0.003), cone(M, 0.035, 0.09, 0, 0.35, 0, 5)),
   // Cununa și aripioarele.
   crown: () => merged(hoop(M, 0.085, 0.016, 0, 0.365, 0, 10), ...around(5, 0.085).map(({ x, z }) => cone(M, 0.022, 0.085, x, 0.365, z, 4)), strut(M, 0.03, [-0.06, 0.16, -0.08], [-0.2, 0.3, -0.12], 0.004, 4), strut(M, 0.03, [0.06, 0.16, -0.08], [0.2, 0.3, -0.12], 0.004, 4)),
+  // Pălăria de vrăjitor: borul lat, conul și vârful îndoit.
+  wizard: () => merged(tube(M, 0.165, 0.175, 0.02, 0, 0.352, -0.01, 10), strut(M, 0.1, [0, 0.365, -0.01], [0.015, 0.5, -0.02], 0.05, 8), strut(M, 0.05, [0.015, 0.5, -0.02], [0.085, 0.58, -0.02], 0.004, 8)),
+  // Scufia de noapte: borul gros, vârful căzut pe-o parte și ciucurele.
+  nightcap: () => merged(hoop(M, 0.105, 0.03, 0, 0.36, -0.01, 12), strut(M, 0.105, [0, 0.365, -0.01], [0.05, 0.49, -0.02], 0.06, 8), strut(M, 0.06, [0.05, 0.485, -0.02], [0.16, 0.45, -0.01], 0.02, 8), ball(M, 0.036, 0.185, 0.425, 0, 0)),
+  // Năframa de faraon: calota, fâșiile de pe lângă obraji și șarpele din frunte.
+  pharaoh: () => merged(box(M, 0.27, 0.05, 0.2, 0, 0.35, -0.01), dome(M, 0.115, 0, 0.39, -0.02), box(M, 0.045, 0.24, 0.17, -0.148, 0.15, -0.01), box(M, 0.045, 0.24, 0.17, 0.148, 0.15, -0.01), strut(M, 0.016, [0, 0.38, 0.1], [0, 0.47, 0.13], 0.024, 5)),
+  // Căștile mari.
+  headphones: () => merged(ring(M, 0.15, 0.02, 0, 0.29, 0, 14, Math.PI), turned(tube(M, 0.07, 0.07, 0.05, -0.15, 0.255, 0, 10), 0, 0, Math.PI / 2), turned(tube(M, 0.07, 0.07, 0.05, 0.15, 0.255, 0, 10), 0, 0, Math.PI / 2)),
+  // Cornul de unicorn, urechile și coama.
+  unicorn: () => merged(cone(M, 0.034, 0.21, 0, 0.35, 0.05, 6), cone(M, 0.032, 0.08, -0.09, 0.35, 0, 4), cone(M, 0.032, 0.08, 0.09, 0.35, 0, 4), ball(M, 0.055, 0, 0.37, -0.06, 0), ball(M, 0.06, 0, 0.3, -0.115, 0), ball(M, 0.05, 0, 0.22, -0.12, 0)),
+  // Aureola și aripile.
+  halo: () => merged(hoop(M, 0.1, 0.015, 0, 0.47, 0, 16), ...[-1, 1].flatMap((side) => [strut(M, 0.036, [side * 0.06, 0.16, -0.1], [side * 0.24, 0.32, -0.13], 0.004, 4), strut(M, 0.032, [side * 0.06, 0.13, -0.1], [side * 0.26, 0.22, -0.13], 0.004, 4), strut(M, 0.026, [side * 0.06, 0.1, -0.1], [side * 0.22, 0.12, -0.13], 0.004, 4)])),
 };
 
 interface Member {

@@ -65,8 +65,13 @@ export interface SectorLook {
   galaxy?: { core: string; arms: string; size: number; at: readonly [number, number] };
   /** Bolovani care plutesc deasupra orizontului. */
   debris: { color: string; count: number };
-  /** Formațiunile de pe sol: epave, cristale, plăci de fier. */
-  props: { shape: 'wreck' | 'crystal' | 'slab' | 'shard'; colors: readonly [string, string]; glow: string; glowPower: number };
+  /** Formațiunile de pe sol: epave, cristale, norișori, coloane… Fiecare bucată ia o nuanță dintre `colors`, luate la rând. */
+  props: {
+    shape: 'wreck' | 'crystal' | 'slab' | 'shard' | 'amethyst' | 'puff' | 'pillar' | 'pipe' | 'prism' | 'obelisk';
+    colors: readonly string[];
+    glow: string;
+    glowPower: number;
+  };
 }
 
 export const SECTOR_LOOKS: readonly SectorLook[] = [
@@ -200,11 +205,180 @@ export const SECTOR_LOOKS: readonly SectorLook[] = [
     debris: { color: '#7a6c42', count: 30 },
     props: { shape: 'crystal', colors: ['#e6b24a', '#ffe09a'], glow: '#9a5c08', glowPower: 0.55 },
   },
+  // 6 · Star Nursery
+  {
+    planet: 'Lulla',
+    ground: { light: '#b790ad', dark: '#5c456d', dust: '#ffe2ee', rim: 'rgba(255,240,247,0.6)', craterFill: '#ffcfe0', stains: { color: '#a9e4dc', count: 44 } },
+    rock: '#c9a5c8',
+    space: '#201840',
+    light: { sky: '#ffe2f4', ground: '#4c3a66', ambient: 2, sun: '#fff0de', sunPower: 2.8 },
+    stars: ['#ffd6e8', '#bfe4ff', '#fff8ec'],
+    clouds: [
+      { shape: 'soft', color: '#ff9ccb', size: 420, at: [-0.3, 0.9], opacity: 0.6 },
+      { shape: 'wisps', color: '#8fd0ff', size: 340, at: [0.3, 0.92], opacity: 0.6 },
+      { shape: 'soft', color: '#ffc39a', size: 260, at: [0.05, 0.7], opacity: 0.4 },
+      { shape: 'soft', color: '#b79cff', size: 420, at: [0, 0.85], turn: 60, opacity: 0.6 },
+      { shape: 'wisps', color: '#8ff0dc', size: 390, at: [0, 0.8], turn: 110, opacity: 0.5 },
+      { shape: 'soft', color: '#ff9ccb', size: 420, at: [0, 0.85], turn: 160, opacity: 0.6 },
+      { shape: 'wisps', color: '#ffcf9f', size: 390, at: [0, 0.8], turn: 210, opacity: 0.5 },
+      { shape: 'soft', color: '#8fc4ff', size: 420, at: [0, 0.85], turn: 260, opacity: 0.6 },
+      { shape: 'wisps', color: '#d0a4ff', size: 390, at: [0, 0.8], turn: 310, opacity: 0.6 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#f7a9c6', '#ffd3b8', '#fff1dc', '#bfeadf', '#a9d6f7', '#fff1dc', '#ffc2d8', '#cdb6f5', '#f7a9c6'], swirl: 0.12, radius: 17, at: [0.4, 0.62], tilt: 0.4, halo: '#ffc4de', haloOpacity: 0.7, ring: { colors: ['#fff4e4', '#ffb3d2'], inner: 1.4, outer: 1.95, opacity: 0.6 } },
+      { kind: 'gas', colors: ['#bfeadf', '#e8fff6', '#a9d6f7', '#d8f4ff'], swirl: 0.1, radius: 5, at: [-0.44, 0.6], tilt: 0.2, halo: '#c8fff0', haloOpacity: 0.5 },
+      { kind: 'gas', colors: ['#cdb6f5', '#f0e4ff', '#ffc2d8', '#e2d0ff'], swirl: 0.12, radius: 13, at: [0.05, 0.82], turn: 180, tilt: 0.3, halo: '#e0c8ff', haloOpacity: 0.6 },
+    ],
+    belt: { color: '#ffe6f2', count: 1100, tilt: 0.35, spread: 0.08 },
+    debris: { color: '#d8b6d8', count: 50 },
+    props: { shape: 'puff', colors: ['#ffc4dc', '#fff3e4', '#bfe4ff', '#c4f0e2'], glow: '#ff9ccb', glowPower: 0.22 },
+  },
+  // 7 · Time Ruins
+  {
+    planet: 'Chronos',
+    ground: { light: '#a8844f', dark: '#46311b', dust: '#f4deae', rim: 'rgba(255,238,200,0.5)', craterFill: '#dab877', veins: { line: '#27b0a2', core: '#d6fff4', glow: '#138478', count: 12 } },
+    rock: '#c09a62',
+    space: '#04161a',
+    light: { sky: '#ffe4b4', ground: '#2b1d10', ambient: 1.7, sun: '#ffdfa6', sunPower: 3.5 },
+    stars: ['#ffe0a0', '#9fe8dc', '#fff6e0'],
+    clouds: [
+      { shape: 'soft', color: '#c07a2a', size: 420, at: [0.3, 0.75], opacity: 0.55 },
+      { shape: 'wisps', color: '#1f9c94', size: 380, at: [-0.35, 0.92], opacity: 0.65 },
+      { shape: 'soft', color: '#0f6a70', size: 420, at: [0, 0.9], turn: 60, opacity: 0.7 },
+      { shape: 'wisps', color: '#d8963e', size: 390, at: [0, 0.75], turn: 110, opacity: 0.5 },
+      { shape: 'soft', color: '#17857f', size: 420, at: [0, 0.85], turn: 160, opacity: 0.65 },
+      { shape: 'wisps', color: '#c07a2a', size: 390, at: [0, 0.8], turn: 210, opacity: 0.55 },
+      { shape: 'soft', color: '#0f6a70', size: 420, at: [0, 0.85], turn: 260, opacity: 0.7 },
+      { shape: 'wisps', color: '#2ab0a4', size: 390, at: [0, 0.8], turn: 310, opacity: 0.5 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#5a3a18', '#9a6a2c', '#e0b468', '#b07f3a', '#f4d898', '#c08e44', '#7e5522', '#e8c27a', '#5a3a18'], swirl: 0.05, radius: 18, at: [0.4, 0.63], tilt: 0.3, halo: '#ffcf80', haloOpacity: 0.7, ring: { colors: ['#ffe9b8', '#a8742c'], inner: 1.35, outer: 2.2, opacity: 0.8 } },
+      { kind: 'rock', colors: ['#5c4426', '#b08c56', '#f0d8a4'], radius: 5, at: [-0.44, 0.6], tilt: 0.2, halo: '#ffe0a0', haloOpacity: 0.35 },
+      { kind: 'gas', colors: ['#0e4a4a', '#1f8c86', '#7ed8ca', '#2aa096', '#0e4a4a'], swirl: 0.1, radius: 13, at: [0.05, 0.82], turn: 180, tilt: 0.3, halo: '#6ff0dc', haloOpacity: 0.55 },
+    ],
+    belt: { color: '#ffdf9c', count: 1500, tilt: 0.25, spread: 0.05 },
+    debris: { color: '#b08a52', count: 60 },
+    props: { shape: 'pillar', colors: ['#c4a672', '#f2dfb6'], glow: '#6a4a1c', glowPower: 0.15 },
+  },
+  // 8 · Song Halls
+  {
+    planet: 'Harmonia',
+    ground: { light: '#3c4bb0', dark: '#11174e', dust: '#b0bcff', rim: 'rgba(208,218,255,0.5)', craterFill: '#2737b4', veins: { line: '#6f90ff', core: '#ffffff', glow: '#3a58ff', count: 26 } },
+    rock: '#4f5cb8',
+    space: '#050826',
+    light: { sky: '#b2c0ff', ground: '#10153e', ambient: 1.85, sun: '#eff2ff', sunPower: 3 },
+    stars: ['#c4d0ff', '#8fa8ff', '#ffffff'],
+    clouds: [
+      { shape: 'wisps', color: '#3a50ff', size: 400, at: [0.28, 0.85], opacity: 0.8 },
+      { shape: 'soft', color: '#2a34d0', size: 420, at: [-0.35, 0.9], opacity: 0.8 },
+      { shape: 'wisps', color: '#48c8ff', size: 260, at: [-0.05, 0.7], opacity: 0.4 },
+      { shape: 'soft', color: '#2c3ce0', size: 420, at: [0, 0.85], turn: 60, opacity: 0.8 },
+      { shape: 'wisps', color: '#6a78ff', size: 390, at: [0, 0.8], turn: 110, opacity: 0.7 },
+      { shape: 'soft', color: '#2a34d0', size: 420, at: [0, 0.85], turn: 160, opacity: 0.8 },
+      { shape: 'wisps', color: '#3f9cff', size: 390, at: [0, 0.8], turn: 210, opacity: 0.6 },
+      { shape: 'soft', color: '#3a3ce8', size: 420, at: [0, 0.85], turn: 260, opacity: 0.8 },
+      { shape: 'wisps', color: '#7a6cff', size: 390, at: [0, 0.8], turn: 310, opacity: 0.7 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#1a2270', '#3a4cc8', '#1f2a86', '#8fa2ff', '#26339c', '#5a70ee', '#1f2a86', '#c8d2ff', '#26339c', '#4a5ede', '#1a2270'], swirl: 0.01, radius: 18, at: [0.4, 0.63], tilt: 0.5, halo: '#8aa0ff', haloOpacity: 0.8, ring: { colors: ['#eef2ff', '#5a70ee'], inner: 1.3, outer: 2.35, opacity: 0.85 } },
+      { kind: 'rock', colors: ['#6470a8', '#b8c2ea', '#ffffff'], radius: 5, at: [-0.44, 0.6], tilt: 0.1, halo: '#d8e0ff', haloOpacity: 0.45 },
+      { kind: 'gas', colors: ['#20308c', '#4f8cf0', '#a8d8ff', '#3a68d8', '#20308c'], swirl: 0.08, radius: 13, at: [0.05, 0.82], turn: 180, tilt: 0.3, halo: '#8fc0ff', haloOpacity: 0.55 },
+    ],
+    belt: { color: '#c8d4ff', count: 1300, tilt: 0.38, spread: 0.06 },
+    debris: { color: '#5866c4', count: 55 },
+    props: { shape: 'pipe', colors: ['#dfe5ff', '#7486f0'], glow: '#2c40d8', glowPower: 0.35 },
+  },
+  // 9 · Prism Heaven
+  {
+    planet: 'Iris',
+    ground: { light: '#c3c4ee', dark: '#6467a6', dust: '#ffeefb', rim: 'rgba(255,255,255,0.75)', craterFill: '#e8f2ff', veins: { line: '#ff8ed2', core: '#ffffff', glow: '#86d2ff', count: 16 } },
+    rock: '#d0d9ee',
+    space: '#121d42',
+    light: { sky: '#f2f7ff', ground: '#3d4370', ambient: 2, sun: '#ffffff', sunPower: 2.8 },
+    stars: ['#ffd0e4', '#c0f0ff', '#ffffff'],
+    clouds: [
+      { shape: 'wisps', color: '#ff5f8a', size: 340, at: [-0.42, 0.85], opacity: 0.6 },
+      { shape: 'wisps', color: '#ffd24d', size: 300, at: [-0.12, 0.95], opacity: 0.45 },
+      { shape: 'wisps', color: '#4de0a8', size: 300, at: [0.16, 0.95], opacity: 0.45 },
+      { shape: 'wisps', color: '#5a9cff', size: 340, at: [0.42, 0.88], opacity: 0.6 },
+      { shape: 'soft', color: '#a070ff', size: 420, at: [0, 0.85], turn: 60, opacity: 0.6 },
+      { shape: 'wisps', color: '#ff6fae', size: 390, at: [0, 0.8], turn: 110, opacity: 0.55 },
+      { shape: 'soft', color: '#ff9a4d', size: 420, at: [0, 0.85], turn: 160, opacity: 0.45 },
+      { shape: 'wisps', color: '#ffe15a', size: 390, at: [0, 0.8], turn: 210, opacity: 0.4 },
+      { shape: 'soft', color: '#4dd8a0', size: 420, at: [0, 0.85], turn: 260, opacity: 0.45 },
+      { shape: 'wisps', color: '#4fb8ff', size: 390, at: [0, 0.8], turn: 310, opacity: 0.6 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#ff6f86', '#ffa86a', '#ffe486', '#96eaa6', '#74d4ff', '#8a9eff', '#cc8aff'], swirl: 0.04, radius: 18, at: [0.4, 0.62], tilt: 0.45, halo: '#ffffff', haloOpacity: 0.75, ring: { colors: ['#ffffff', '#bfe0ff'], inner: 1.4, outer: 1.75, opacity: 0.6 } },
+      { kind: 'rock', colors: ['#a8b4d8', '#e4ecff', '#ffffff'], radius: 5, at: [-0.44, 0.6], tilt: 0.1, halo: '#ffffff', haloOpacity: 0.5 },
+      { kind: 'gas', colors: ['#8a9eff', '#74d4ff', '#c8fff0', '#ffd0e8', '#cc8aff'], swirl: 0.1, radius: 13, at: [0.05, 0.82], turn: 180, tilt: 0.3, halo: '#e8f4ff', haloOpacity: 0.6 },
+    ],
+    belt: { color: '#ffffff', count: 1200, tilt: 0.4, spread: 0.06 },
+    debris: { color: '#c8d4f0', count: 50 },
+    props: { shape: 'prism', colors: ['#ff6f86', '#ffa86a', '#ffe486', '#86e69a', '#66ccff', '#a88aff'], glow: '#ffffff', glowPower: 0.12 },
+  },
+  // 10 · The First Light
+  {
+    planet: 'Aurea',
+    ground: { light: '#dccca6', dark: '#8b7142', dust: '#fffbee', rim: 'rgba(255,252,238,0.8)', craterFill: '#fff0c4', veins: { line: '#ffc93e', core: '#fff9e0', glow: '#ffad1a', count: 30 } },
+    rock: '#efe4c8',
+    space: '#36280f',
+    light: { sky: '#fff6e0', ground: '#6a4f22', ambient: 1.95, sun: '#fff2d0', sunPower: 3 },
+    stars: ['#ffe6a8', '#fff6dc', '#ffffff'],
+    clouds: [
+      { shape: 'soft', color: '#ffd98a', size: 460, at: [-0.25, 0.85], opacity: 0.75 },
+      { shape: 'wisps', color: '#fff2cc', size: 400, at: [0.3, 0.9], opacity: 0.6 },
+      { shape: 'soft', color: '#ffb84d', size: 300, at: [0, 0.7], opacity: 0.45 },
+      { shape: 'wisps', color: '#ffe6a8', size: 420, at: [0, 0.82], turn: 55, opacity: 0.65 },
+      { shape: 'soft', color: '#ffc860', size: 440, at: [0, 0.85], turn: 110, opacity: 0.65 },
+      { shape: 'wisps', color: '#fff2cc', size: 420, at: [0, 0.8], turn: 160, opacity: 0.6 },
+      { shape: 'soft', color: '#ffd98a', size: 440, at: [0, 0.85], turn: 210, opacity: 0.65 },
+      { shape: 'wisps', color: '#ffcf70', size: 420, at: [0, 0.8], turn: 260, opacity: 0.6 },
+      { shape: 'soft', color: '#ffe0a0', size: 440, at: [0, 0.85], turn: 310, opacity: 0.65 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#e8b850', '#fff0c8', '#ffd878', '#fffaf0', '#f4c866', '#fff6e0', '#e8b850'], swirl: 0.08, radius: 17, at: [0.41, 0.62], tilt: 0.35, halo: '#fff0c0', haloOpacity: 0.9, ring: { colors: ['#ffffff', '#ffc94a'], inner: 1.35, outer: 1.9, opacity: 0.8 } },
+      { kind: 'rock', colors: ['#c8a868', '#fff0d0', '#ffffff'], radius: 5, at: [-0.44, 0.6], tilt: 0.1, halo: '#fff4d8', haloOpacity: 0.5 },
+      { kind: 'gas', colors: ['#ffd878', '#fffaf0', '#ffe8b0', '#fff6e0'], swirl: 0.1, radius: 13, at: [0.05, 0.82], turn: 180, tilt: 0.3, halo: '#fff4d0', haloOpacity: 0.7 },
+    ],
+    belt: { color: '#fff4d4', count: 1400, tilt: 0.3, spread: 0.07 },
+    debris: { color: '#f0dfb4', count: 55 },
+    props: { shape: 'obelisk', colors: ['#fffaf0', '#ffe6a4', '#ffc94a'], glow: '#ffb52e', glowPower: 0.22 },
+  },
+  // 11 · Violet Abyss
+  {
+    planet: 'Amethys',
+    ground: { light: '#573a86', dark: '#1f1138', dust: '#b48ce6', rim: 'rgba(232,206,255,0.42)', craterFill: '#5a2a9c', veins: { line: '#b43cff', core: '#ffd6ff', glow: '#8a1ce0', count: 30 } },
+    rock: '#5d4390',
+    space: '#0b0418',
+    light: { sky: '#cfa8ff', ground: '#220c40', ambient: 1.8, sun: '#ffe4f6', sunPower: 3 },
+    stars: ['#f0c8ff', '#b48cff', '#fff4ff'],
+    clouds: [
+      { shape: 'wisps', color: '#a030ff', size: 380, at: [0.3, 0.9], opacity: 0.85 },
+      { shape: 'soft', color: '#6a1ee0', size: 420, at: [-0.35, 0.9], opacity: 0.75 },
+      { shape: 'wisps', color: '#ff4fd8', size: 270, at: [0.05, 0.72], opacity: 0.45 },
+      { shape: 'wisps', color: '#b040ff', size: 400, at: [0, 0.8], turn: 60, opacity: 0.75 },
+      { shape: 'soft', color: '#7424e8', size: 420, at: [0, 0.85], turn: 110, opacity: 0.75 },
+      { shape: 'wisps', color: '#e040d8', size: 390, at: [0, 0.8], turn: 160, opacity: 0.6 },
+      { shape: 'wisps', color: '#8a38ff', size: 410, at: [0, 0.85], turn: 210, opacity: 0.75 },
+      { shape: 'soft', color: '#5c1cd0', size: 420, at: [0, 0.85], turn: 260, opacity: 0.75 },
+      { shape: 'wisps', color: '#c048ff', size: 390, at: [0, 0.8], turn: 310, opacity: 0.7 },
+    ],
+    bodies: [
+      { kind: 'gas', colors: ['#3a1470', '#6a2cc0', '#b078f0', '#7c3ad4', '#e4c0ff', '#9450e4', '#5a22a8', '#c894fa', '#47188a'], swirl: 0.13, storm: '#ff6ad8', radius: 25, at: [0.36, 0.79], tilt: 0.4, halo: '#b468ff', haloOpacity: 0.85 },
+      // Gaura neagră: o sferă fără lumină, cu discul de materie aprinsă în jurul ei.
+      { kind: 'gas', colors: ['#020106', '#04020a', '#020106'], swirl: 0, radius: 8, at: [-0.6, 0.74], tilt: 0.5, halo: '#ff9af0', haloOpacity: 0.95, ring: { colors: ['#fff0fc', '#c040ff'], inner: 1.25, outer: 2.5, opacity: 1 } },
+      { kind: 'rock', colors: ['#3a2264', '#7a54b4', '#c0a0ec'], radius: 11, at: [0.05, 0.82], turn: 180, tilt: 0.2, halo: '#c89aff', haloOpacity: 0.45 },
+    ],
+    belt: { color: '#e4b8ff', count: 1300, tilt: 0.3, spread: 0.07 },
+    debris: { color: '#6a4aa4', count: 60 },
+    props: { shape: 'amethyst', colors: ['#7c34e8', '#d8a0ff'], glow: '#6414d8', glowPower: 0.6 },
+  },
 ];
 
 /** Echipamentul agenților (roboțeii de lângă clădiri): ce poartă și culorile lui. */
 export interface AgentGear {
-  shape: 'helmet' | 'hood' | 'cog' | 'horns' | 'crown';
+  shape: 'helmet' | 'hood' | 'cog' | 'horns' | 'crown' | 'wizard' | 'nightcap' | 'pharaoh' | 'headphones' | 'unicorn' | 'halo';
   body: string;
   gear: string;
 }
@@ -215,6 +389,22 @@ const AGENT_GEAR: readonly AgentGear[] = [
   { shape: 'cog', body: '#9aa1b0', gear: '#d9702f' },
   { shape: 'horns', body: '#b98a86', gear: '#ff3f63' },
   { shape: 'crown', body: '#f3e9d0', gear: '#f0b93f' },
+  { shape: 'nightcap', body: '#fff0f4', gear: '#6fb6ff' },
+  { shape: 'pharaoh', body: '#e6bd72', gear: '#17a596' },
+  { shape: 'headphones', body: '#e2e7fb', gear: '#5468ff' },
+  { shape: 'unicorn', body: '#ffffff', gear: '#ff62ac' },
+  { shape: 'halo', body: '#fffaf0', gear: '#ffc53a' },
+  { shape: 'wizard', body: '#e6daf8', gear: '#ff56c4' },
+];
+
+/** Inelele Genesis Engine, de la cel dinăuntru spre cel din afară: metalul lor. La inelul de prismă, fiecare segment are altă culoare. */
+export const RING_COLORS: readonly (readonly string[])[] = [
+  ['#ff9ccb'],
+  ['#e0a040'],
+  ['#7f93ff'],
+  ['#ff5f6d', '#ffa24d', '#ffe15a', '#6fe08a', '#4fd8e0', '#4fa0ff', '#a97bff', '#ff7ad0'],
+  ['#fff3cf'],
+  ['#b765ff'],
 ];
 
 export const agentGearOf = (sector: number): AgentGear => AGENT_GEAR[sector % AGENT_GEAR.length];
