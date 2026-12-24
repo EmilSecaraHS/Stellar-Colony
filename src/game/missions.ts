@@ -1,6 +1,6 @@
 // Progresul misiunilor și al upgrade-urilor din capitole. Totul se calculează din starea jocului,
 // deci nu se salvează nimic în plus: o misiune făcută rămâne făcută, fiindcă nivelurile și totalurile doar cresc.
-import { MULTIPLIERS, REVENUES, SPEEDS, STORAGES } from '../data/balance';
+import { MULTIPLIERS, REVENUES, SEGMENTS_PER_RING, SPEEDS, STORAGES } from '../data/balance';
 import { CHAPTERS, LEVELS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import {
   antennaCost,
@@ -8,13 +8,14 @@ import {
   isAntennaAvailable,
   isAvailable,
   isPerkLocked,
-  isSectorComplete,
+  isHarvestDone,
   levelCost,
   meteoriteCount,
   perkOffer,
   type GameState,
   type PerkTarget,
 } from './engine';
+import { ringsAt, ringSegments } from './genesis';
 import { Decimal } from './numbers';
 
 /** Starea unei misiuni sau a unui upgrade: blocat, în curs sau finalizat. */
@@ -73,8 +74,16 @@ export function missionProgress(s: GameState, mission: Mission, chapter: Chapter
       if (s.sector > sector || (s.sector === sector && s.antenna)) return DONE;
       return s.sector === sector && isAntennaAvailable(s) ? active(fraction(s.energy, antennaCost(s))) : LOCKED;
     case 'meteorites':
-      if (s.sector > sector || (s.sector === sector && isSectorComplete(s))) return DONE;
+      if (s.sector > sector || (s.sector === sector && isHarvestDone(s))) return DONE;
       return s.sector === sector && s.antenna ? active(s.harvested.length / meteoriteCount(s)) : LOCKED;
+    case 'ring':
+      if (s.segments >= ringsAt(sector) * SEGMENTS_PER_RING) return DONE;
+      return s.sector === sector ? active(ringSegments(s) / SEGMENTS_PER_RING) : LOCKED;
+    case 'outpost': {
+      // Orice avanpost ajuns la nivelul cerut: cel mai înalt spune cât mai e.
+      const top = Math.max(1, ...s.outposts);
+      return top >= mission.level ? DONE : s.sector >= sector ? active(top / mission.level) : LOCKED;
+    }
   }
 }
 

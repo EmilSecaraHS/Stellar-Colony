@@ -86,6 +86,29 @@ export const CORE = {
   storageSeconds: 3600,
 } as const;
 
+// ---------- Genesis Engine (sezonul Heart of Creation) ----------
+
+/** Fiecare inel are câte un segment pentru fiecare fabrică a coloniei. */
+export const SEGMENTS_PER_RING = 8;
+/** De câte ori crește toată producția la fiecare segment. */
+export const SEGMENT_BOOST = 1.25;
+/** Prețul primului segment, în Starlight, și de câte ori costă mai mult fiecare următor. */
+export const SEGMENT_COST = 6000;
+export const SEGMENT_GROWTH = 1.18;
+
+/** Un avanpost la nivelul 1, pe prima lume: Starlight pe secundă. Lumile mai noi trimit mai mult și costă mai mult. */
+export const OUTPOST_RATE = 1.8;
+export const OUTPOST_WORLD_RATE = 1.5;
+/** Prețul nivelului 2 pe prima lume, în Stellar Energy. */
+export const OUTPOST_COST = 6.6e33;
+export const OUTPOST_WORLD_COST = 2.2;
+export const OUTPOST_GROWTH = 1.35;
+/** La fiecare atâtea niveluri, producția avanpostului se dublează. */
+export const OUTPOST_STAR = 10;
+export const OUTPOST_MAX_LEVEL = 200;
+/** În sezon, fiecare meteorit cules aduce și Starlight, cât trimit avanposturile în atâtea secunde. */
+export const METEORITE_STARLIGHT_SECONDS = 30;
+
 // ---------- agenții ----------
 
 /** Un agent costă de atâtea ori prețul nivelului de referință al clădirii lui (cam cât deblocarea fabricii următoare). */

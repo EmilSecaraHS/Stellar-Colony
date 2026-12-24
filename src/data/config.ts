@@ -17,8 +17,8 @@ export const CUSTOM_TILT_MAX = 75;
 /** Modul „Free cam”: cât se poate culca sau ridica privirea (deasupra solului) și cât de aproape sau departe merge camera. */
 export const FREE_TILT_MIN = 14;
 export const FREE_TILT_MAX = 86;
-export const FREE_DISTANCE_MIN = 4.5;
-export const FREE_DISTANCE_MAX = 38;
+export const FREE_DISTANCE_MIN = 2.2;
+export const FREE_DISTANCE_MAX = 90;
 
 /** Rotirea camerei în jurul verticalei, în grade: 0 = nucleul sus, 45 = colonia văzută pe diagonală. */
 export const CAMERA_YAW_DEG = 45;
@@ -28,11 +28,15 @@ export const CAMERA_FOV_DEG = 40;
 
 /**
  * Distanța camerei față de punctul privit, în unități de scenă: la pornire și limitele zoom-ului.
- * Pe telefon se schimbă ciupind ecranul, pe desktop cu Ctrl + rotița.
+ * Pe telefon se schimbă ciupind ecranul, pe desktop cu rotița. De aproape se vede o singură clădire,
+ * de departe întreg asteroidul.
  */
 export const CAMERA_DISTANCE = 13;
-export const CAMERA_DISTANCE_MIN = 6;
-export const CAMERA_DISTANCE_MAX = 26;
+export const CAMERA_DISTANCE_MIN = 2.6;
+export const CAMERA_DISTANCE_MAX = 75;
+/** Când jocul aduce o țintă în fața camerei, zoom-ul rămâne între aceste distanțe, ca ținta să se vadă bine. */
+export const FOCUS_DISTANCE_MIN = 6;
+export const FOCUS_DISTANCE_MAX = 26;
 
 // ---------- asteroidul (scena 3D) ----------
 
@@ -45,9 +49,15 @@ export const ASTEROID_RADIUS = 22;
 /** Rezoluția maximă a randării (raportul de pixeli), ca jocul să rămână fluid pe telefoanele cu ecran dens. */
 export const RENDER_MAX_PIXEL_RATIO = 2;
 
-/** De la ce distanță a camerei clădirile trec pe modelul simplificat (LOD), iar etichetele își ascund numele. */
-export const LOD_DISTANCE = 30;
+/**
+ * De la ce distanță a camerei clădirile trec pe modelul simplificat (LOD). E dincolo de zoom-ul maxim, ca și de
+ * departe colonia să arate întreagă; de coborât doar dacă un telefon slab are nevoie.
+ */
+export const LOD_DISTANCE = 110;
+/** De la ce distanță etichetele clădirilor își ascund numele. */
 export const LABEL_NAMES_UNTIL = 22;
+/** De la ce distanță dispar cu totul etichetele și valorile de pe conducte: colonia e prea mică pentru ele. */
+export const LABELS_UNTIL = 40;
 
 // ---------- plăcile locațiilor ----------
 
@@ -117,7 +127,35 @@ export const LEVELS: readonly Level[] = [
   { name: 'Iron Moon', checkpoint: 1e32, antennaCost: 8e29, meteorites: { count: 14, firstCost: 1.6e30, growth: 1.25 } },
   { name: 'Crimson Nebula', checkpoint: 8e32, antennaCost: 5e32, meteorites: { count: 16, firstCost: 3.3e32, growth: 1.2 } },
   { name: 'Galactic Rim', checkpoint: 3e34, antennaCost: 1e33, meteorites: { count: 18, firstCost: 5.6e32, growth: 1.2 } },
+  { name: 'Star Nursery', checkpoint: 2e35, antennaCost: 3e33, meteorites: { count: 20, firstCost: 6e32, growth: 1.2 } },
+  { name: 'Time Ruins', checkpoint: 1.1e36, antennaCost: 6e34, meteorites: { count: 22, firstCost: 1.2e34, growth: 1.2 } },
+  { name: 'Song Halls', checkpoint: 1e37, antennaCost: 6e35, meteorites: { count: 24, firstCost: 1.2e35, growth: 1.2 } },
+  { name: 'Prism Heaven', checkpoint: 1e38, antennaCost: 5.5e36, meteorites: { count: 26, firstCost: 1.1e36, growth: 1.2 } },
+  { name: 'The First Light', checkpoint: 1.2e39, antennaCost: 4.5e37, meteorites: { count: 28, firstCost: 9e36, growth: 1.2 } },
+  { name: 'Violet Abyss', checkpoint: 1.4e40, antennaCost: 3e38, meteorites: { count: 30, firstCost: 6e37, growth: 1.2 } },
 ];
+
+export interface Season {
+  title: string;
+  /** Sezonul construiește Genesis Engine: fiecare sector al lui are un inel de terminat (vezi src/game/genesis.ts). */
+  genesis?: true;
+  /** Sectoarele sezonului, de la 0. */
+  sectors: readonly number[];
+}
+
+/**
+ * Sezoanele: grupuri de sectoare cu o poveste comună. Sezonul 1 urcă de pe asteroidul părăsit până la marginea
+ * galaxiei. Dincolo de ea e locul unde se nasc stelele: acolo toate lumile terminate lucrează împreună la Genesis
+ * Engine, iar în Violet Abyss, în fața găurii negre, colonia aprinde o stea nouă. Un sezon nou se adaugă aici, cu
+ * sectoarele lui în LEVELS.
+ */
+export const SEASONS: readonly Season[] = [
+  { title: 'The Way Out', sectors: [0, 1, 2, 3, 4] },
+  { title: 'Heart of Creation', sectors: [5, 6, 7, 8, 9, 10], genesis: true },
+];
+
+/** Inelele Genesis Engine, câte unul pentru fiecare sector al sezonului. */
+export const RING_NAMES: readonly string[] = ['Cradle Ring', 'Hour Ring', 'Choir Ring', 'Prism Ring', 'Dawn Ring', 'Abyss Ring'];
 
 // ---------- capitolele: misiunile și upgrade-urile ----------
 
@@ -134,7 +172,11 @@ export type Mission =
   /** Construiește Antena sectorului capitolului. */
   | { kind: 'antenna' }
   /** Culege toți meteoriții sectorului capitolului. */
-  | { kind: 'meteorites' };
+  | { kind: 'meteorites' }
+  /** Termină inelul din Genesis Engine al sectorului capitolului. */
+  | { kind: 'ring' }
+  /** Duce un avanpost, oricare, la un nivel. */
+  | { kind: 'outpost'; level: number };
 
 /** Un upgrade din panoul Perks, cu treapta lui (de la 1): de exemplu a doua treaptă de producție a nucleului. */
 export type ChapterUpgrade =
@@ -157,6 +199,8 @@ const earn = (amount: number): Mission => ({ kind: 'earn', amount });
 const perSecond = (amount: number): Mission => ({ kind: 'income', amount });
 const ANTENNA_MISSION: Mission = { kind: 'antenna' };
 const METEORITES_MISSION: Mission = { kind: 'meteorites' };
+const RING_MISSION: Mission = { kind: 'ring' };
+const outpost = (target: number): Mission => ({ kind: 'outpost', level: target });
 const output = (owner: Owner, tier: number): ChapterUpgrade => ({ kind: 'multiplier', owner, tier });
 const speed = (owner: FactoryId, tier: number): ChapterUpgrade => ({ kind: 'speed', owner, tier });
 
@@ -216,6 +260,42 @@ export const CHAPTERS: readonly Chapter[] = [
     title: 'Edge of the Galaxy',
     sectors: [4],
     missions: [earn(1e35), perSecond(4e31), ANTENNA_MISSION, METEORITES_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'Where Stars Are Born',
+    sectors: [5],
+    missions: [outpost(5), perSecond(3.5e32), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'The Oldest Clock',
+    sectors: [6],
+    missions: [outpost(10), perSecond(4.5e33), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'A Song for the Dark',
+    sectors: [7],
+    missions: [outpost(15), perSecond(5e34), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'Every Color at Once',
+    sectors: [8],
+    missions: [outpost(20), perSecond(6e35), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'Let There Be Light',
+    sectors: [9],
+    missions: [outpost(30), perSecond(7.5e36), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    upgrades: [],
+  },
+  {
+    title: 'Song of the Void',
+    sectors: [10],
+    missions: [outpost(40), perSecond(9e37), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
     upgrades: [],
   },
 ];
@@ -371,6 +451,72 @@ export const SECTOR_FACTORIES: readonly NameSet['factories'][] = [
     { name: 'Astral Archive', lore: "The Astral Archive writes the Obelisk's orbits into cubes of light, so nothing is forgotten." },
     { name: 'Pulsar Throne', lore: 'The Pulsar Throne reads the Archive and beats in time with every star on the rim.' },
     { name: 'Eternity Gate', lore: "The Eternity Gate opens on the Throne's pulse and looks out beyond the galaxy." },
+  ],
+  // 6 · Star Nursery: nori pastel și stele abia născute
+  [
+    { name: 'Dust Cradle', lore: "The Dust Cradle rocks the nursery's loose dust until it settles into a warm, sleepy ball." },
+    { name: 'Nebula Churn', lore: "The Nebula Churn whips the Cradle's dust into thick pink cloud, the food of young stars." },
+    { name: 'Dew Collector', lore: "The Dew Collector catches the bright drops that fall when the Churn's clouds cool down." },
+    { name: 'Spark Incubator', lore: "The Spark Incubator keeps the Collector's drops warm until one of them starts to glow." },
+    { name: 'Lullaby Tower', lore: "The Lullaby Tower sings the Incubator's sparks to sleep, so they grow without burning out." },
+    { name: 'Cloud Carousel', lore: "The Cloud Carousel turns the Tower's sleeping sparks round and round until they learn to orbit." },
+    { name: 'Newborn Star', lore: 'The Newborn Star climbed down from the Carousel one morning and opened its eyes.' },
+    { name: 'Moonlit Gate', lore: "The Moonlit Gate waits for the Newborn's first smile, then swings open on a silver crescent." },
+  ],
+  // 7 · Time Ruins: nisip, bronz și ceasuri mai vechi decât lumea
+  [
+    { name: 'Sand Dredger', lore: 'The Sand Dredger digs up the hours buried under the ruins, one bucket at a time.' },
+    { name: 'Sundial Furnace', lore: "The Sundial Furnace bakes the Dredger's sand with the light of a noon that never ends." },
+    { name: 'Clepsydra Works', lore: "The Clepsydra Works melts the Furnace's glass into slow drops and counts every one." },
+    { name: 'Pendulum Reactor', lore: "The Pendulum Reactor swings on the Clepsydra's rhythm and draws power from each tick." },
+    { name: 'Clock Tower', lore: "The Clock Tower gathers the Pendulum's ticks and strikes hours that have not happened yet." },
+    { name: 'Astrolabe Vault', lore: "The Astrolabe Vault locks the Tower's lost hours inside rings that know every sky." },
+    { name: 'Frozen Moment', lore: 'The Frozen Moment is an explosion the Vault stopped halfway: all of its power, still waiting.' },
+    { name: 'Yesterday Gate', lore: 'The Yesterday Gate walks back through the Frozen Moment, to the day before the ruins fell.' },
+  ],
+  // 8 · Song Halls: indigo, argint și muzică
+  [
+    { name: 'Drum Quarry', lore: 'The Drum Quarry beats the ground until the rock underneath answers in rhythm.' },
+    { name: 'Bell Foundry', lore: "The Bell Foundry casts the Quarry's rhythm into silver and rings it across the halls." },
+    { name: 'Flute Distillery', lore: "The Flute Distillery lets the Bell's echo rise through its pipes and bottles the purest notes." },
+    { name: 'Bass Reactor', lore: "The Bass Reactor turns the Distillery's notes down so low that the air itself makes power." },
+    { name: 'Organ Spire', lore: "The Organ Spire breathes in the Reactor's thunder and plays it back as a hymn." },
+    { name: 'Harp Matrix', lore: "The Harp Matrix weaves the Spire's hymn into strings of light, each tuned to one star." },
+    { name: 'Choir Star', lore: "The Choir Star rose when the Harp's strings all sounded at once, and it has not stopped singing." },
+    { name: 'Silence Gate', lore: 'The Silence Gate opens in the pause between two notes of the Choir, where every song begins.' },
+  ],
+  // 9 · Prism Heaven: sticlă albă și toate culorile
+  [
+    { name: 'Color Mill', lore: 'The Color Mill grinds white light into six bright powders, and spills a little of each.' },
+    { name: 'Rainbow Press', lore: "The Rainbow Press rolls the Mill's powders into ribbons long enough to wrap a moon." },
+    { name: 'Bubble Refinery', lore: "The Bubble Refinery blows the Press's ribbons into bubbles, and keeps the ones that never pop." },
+    { name: 'Kaleidoscope Reactor', lore: "The Kaleidoscope Reactor spins the Refinery's bubbles into patterns that never repeat." },
+    { name: 'Spectrum Lighthouse', lore: "The Spectrum Lighthouse sends the Reactor's patterns out to sea, one color for every ship." },
+    { name: 'Chroma Cube', lore: "The Chroma Cube twists the Lighthouse's beams into place and solves itself every night." },
+    { name: 'Diamond Sun', lore: 'The Diamond Sun is what the Cube was hiding: a light so clear that it holds every color.' },
+    { name: 'Rainbow Gate', lore: "The Rainbow Gate stands where the Diamond's light bends, and for once you can reach the end." },
+  ],
+  // 10 · The First Light: marmură albă, aur și lumină
+  [
+    { name: 'Dawn Anvil', lore: 'The Dawn Anvil strikes the first spark of every morning, before there is a sky to hold it.' },
+    { name: 'Halo Kiln', lore: "The Halo Kiln bakes the Anvil's sparks into rings of gold that never cool." },
+    { name: 'Well of Light', lore: "The Well of Light fills with what the Kiln's halos leave behind, and it has no bottom." },
+    { name: 'Seraph Engine', lore: 'The Seraph Engine beats six wings over the Well and lifts its light toward the heavens.' },
+    { name: 'Dawn Spire', lore: "The Dawn Spire winds the Engine's light into a stair that only starlight can climb." },
+    { name: 'Lotus Archive', lore: 'The Lotus Archive opens at the top of the Spire and remembers how each star was made.' },
+    { name: 'Genesis Heart', lore: 'The Genesis Heart beats with everything the Archive knows. It is almost ready to shine.' },
+    { name: 'Creation Gate', lore: 'The Creation Gate opens inside the Genesis Heart. Beyond it, there is only what you make.' },
+  ],
+  // 11 · Violet Abyss: ametist, eter și muzica golului
+  [
+    { name: 'Geode Cracker', lore: "The Geode Cracker splits the moon's violet geodes and sets the amethyst inside them free." },
+    { name: 'Prism Crucible', lore: "The Prism Crucible melts the Cracker's amethyst into glass that remembers every color." },
+    { name: 'Aether Fountain', lore: "The Aether Fountain draws cool aether out of the Crucible's glass and lets it rise in rings." },
+    { name: 'Plasma Orchid', lore: "The Plasma Orchid drinks the Fountain's aether and opens its petals around a heart of plasma." },
+    { name: 'Resonance Fork', lore: "The Resonance Fork hums with the Orchid's plasma until the whole violet sky sings along." },
+    { name: 'Echo Hourglass', lore: "The Echo Hourglass catches the Fork's song and pours it back out, twice as loud." },
+    { name: 'Eclipse Crown', lore: "The Eclipse Crown hangs a dark moon before the Hourglass's glow and wears the light around it." },
+    { name: 'Void Gate', lore: "The Void Gate opens in the Eclipse's shadow, at the edge of the black hole, where the maps end." },
   ],
 ];
 

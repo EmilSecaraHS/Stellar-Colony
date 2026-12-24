@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CORE, FACTORIES, LEVEL_GROWTH, MILESTONES, MULTIPLIERS, PACE, SECTOR_BOOST } from '../data/balance';
 import { LEVELS } from '../data/config';
 import { recommendations } from './advisor';
+import { SEGMENTS } from './genesis';
 import {
   ANTENNA,
   away,
@@ -377,7 +378,8 @@ describe('sectoarele', () => {
     expect(travel(early)).toBe(early);
     const partial = harvest(buildAntenna(builtUp()), 0);
     expect(travel(partial)).toBe(partial);
-    const last = harvestAll(buildAntenna({ ...builtUp(), sector: LEVELS.length - 1 }));
+    // Pe ultimele hărți se construiește și Genesis Engine (vezi genesis.test.ts): aici inelele sunt gata.
+    const last = harvestAll(buildAntenna({ ...builtUp(), sector: LEVELS.length - 1, segments: SEGMENTS }));
     expect(isSectorComplete(last)).toBe(true);
     expect(isPortalOpen(last)).toBe(false);
     expect(sectorStage(last)).toBe('done');

@@ -1,4 +1,4 @@
-import { CORE, FACTORIES, MAX_LEVEL, MULTIPLIERS, REVENUES, SPEEDS, STORAGES } from '../data/balance';
+import { CORE, FACTORIES, MAX_LEVEL, MULTIPLIERS, OUTPOST_MAX_LEVEL, REVENUES, SPEEDS, STORAGES } from '../data/balance';
 import { LEVELS } from '../data/config';
 import {
   ANTENNA,
@@ -11,11 +11,12 @@ import {
   type GameState,
   type UnitId,
 } from './engine';
+import { SEGMENTS } from './genesis';
 import { Decimal } from './numbers';
 
 /**
  * Versiunea 4: colonia, cu unitățile încă nedeschise (punctul roșu), Antena și meteoriții. O salvare din versiunea 3
- * se citește mai departe, cu valorile noi completate. Versiunile 1 și 2 erau pădurea.
+ * se citește mai departe, cu valorile noi completate; la fel una fără Genesis Engine. Versiunile 1 și 2 erau pădurea.
  */
 export const SAVE_VERSION = 4;
 /** Cea mai veche versiune care se mai poate citi. */
@@ -49,6 +50,9 @@ export function serializeSave({ state, savedAt }: SaveData): string {
       antenna: state.antenna,
       agents: state.agents,
       harvested: state.harvested,
+      starlight: state.starlight.toString(),
+      outposts: state.outposts,
+      segments: state.segments,
       unseen: state.unseen,
     },
   });
@@ -125,6 +129,13 @@ function parseHarvested(value: unknown, state: GameState): number[] {
   return list;
 }
 
+/** Nivelurile avanposturilor, câte unul pe lume; o salvare de dinaintea lor nu are niciunul. */
+function parseOutposts(value: unknown): number[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > LEVELS.length) throw new Error('avanposturi invalide');
+  return value.map((item) => parseCount(item, 1, OUTPOST_MAX_LEVEL));
+}
+
 /**
  * Aruncă OutdatedSaveError pentru o salvare dintr-o versiune mai veche a jocului
  * și o altă eroare dacă salvarea e coruptă sau dintr-o versiune necunoscută.
@@ -153,6 +164,9 @@ export function parseSave(raw: string): SaveData {
     storage: parseCount(state.storage, 0, STORAGES.length),
     revenue: parseCount(state.revenue, 0, REVENUES.length),
     sector: 'sector' in state ? parseCount(state.sector, 0, LEVELS.length - 1) : 0,
+    starlight: 'starlight' in state ? parseAmount(state.starlight) : initial.starlight,
+    outposts: parseOutposts(state.outposts),
+    segments: 'segments' in state ? parseCount(state.segments, 0, SEGMENTS) : 0,
   };
   if ('antenna' in state && typeof state.antenna !== 'boolean') throw new Error('antenă invalidă');
   parsed.antenna = state.antenna === true;

@@ -79,6 +79,21 @@ describe('formatul salvării', () => {
     expect(parseSave(JSON.stringify(data)).state.agents).toEqual({});
   });
 
+  it('păstrează Genesis Engine; o salvare de dinaintea lui pornește de la zero', () => {
+    const state: GameState = { ...sample(), sector: 7, starlight: new Decimal('1.5e6'), outposts: [4, 1, 12, 1, 1, 1, 2], segments: 11 };
+    const raw = serializeSave({ state, savedAt: START });
+    const loaded = parseSave(raw).state;
+    expect(loaded.starlight.toNumber()).toBe(1.5e6);
+    expect(loaded.outposts).toEqual(state.outposts);
+    expect(loaded.segments).toBe(11);
+    const data = JSON.parse(raw);
+    for (const key of ['starlight', 'outposts', 'segments']) delete data.state[key];
+    const old = parseSave(JSON.stringify(data)).state;
+    expect(old.starlight.toNumber()).toBe(0);
+    expect(old.outposts).toEqual([]);
+    expect(old.segments).toBe(0);
+  });
+
   it('o fabrică lipsă din salvare primește valorile de pornire', () => {
     const data = JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
     delete data.state.levels.f6;
@@ -109,6 +124,10 @@ describe('formatul salvării', () => {
     ['progres peste 1', withState({ progress: { f1: 1.2 } })],
     ['prea multe perkuri', withState({ multipliers: { f1: 7 } })],
     ['sector inexistent', withState({ sector: 99 })],
+    ['segmente prea multe', withState({ segments: 99 })],
+    ['avanpost la nivelul 0', withState({ outposts: [1, 0] })],
+    ['avanposturi care nu sunt o listă', withState({ outposts: 3 })],
+    ['Starlight negativ', withState({ starlight: '-1' })],
   ])('respinge: %s', (_name, raw) => {
     const error = errorOf(() => parseSave(raw));
     expect(error).toBeInstanceOf(Error);

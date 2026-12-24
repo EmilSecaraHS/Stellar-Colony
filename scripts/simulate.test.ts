@@ -6,9 +6,11 @@
 // și tot ce costă cel mult atâtea secunde de venit (un jucător grăbit).
 // A doua simulare e un jucător relaxat, cu agenți: se uită pe joc la câteva secunde, angajează agenții, face
 // deblocările și cumpără perkurile care merită; nivelurile le cumpără agenții, după ce sunt angajați.
-// Variabile: SIM_MINUTES (implicit 180), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0).
+// În sezonul cu Genesis Engine, amândoi îmbunătățesc avanposturile cât inelul ar dura mai mult decât Antena și
+// meteoriții, altfel strâng pentru meteoriți; segmentele le forjează imediat ce ajunge Starlight.
+// Variabile: SIM_MINUTES (implicit 400), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0).
 import { expect, it } from 'vitest';
-import { AGENT_SECONDS, FACTORIES, MAX_LEVEL, PACE, type Owner } from '../src/data/balance';
+import { AGENT_SECONDS, FACTORIES, MAX_LEVEL, METEORITE_STARLIGHT_SECONDS, PACE, SEGMENT_COST, SEGMENT_GROWTH, SEGMENTS_PER_RING, type Owner } from '../src/data/balance';
 import { LEVEL1_TARGET_MINUTES, LEVELS } from '../src/data/config';
 import { score } from '../src/game/advisor';
 import { hireAgent, isHired, isWorking, runAgents } from '../src/game/agents';
@@ -39,10 +41,11 @@ import {
   type GameState,
   type PerkTarget,
 } from '../src/game/engine';
+import { bestOutpost, canForge, forgeSegment, isGenesisOpen, isRingDone, outpostCost, ringsAt, starlightRate, upgradeOutpost } from '../src/game/genesis';
 import type { Decimal } from '../src/game/numbers';
 import { formatAmount } from '../src/ui/format';
 
-const MINUTES = Number(process.env.SIM_MINUTES ?? 180);
+const MINUTES = Number(process.env.SIM_MINUTES ?? 400);
 const DT = Number(process.env.SIM_STEP ?? 1);
 const IMPULSE_SECONDS = Number(process.env.IMPULSE_SECONDS ?? 0);
 /** Jucătorul relaxat: la câte secunde se uită pe joc și câte niveluri cumpără dintr-o apăsare lungă, cât clădirea nu are agent. */
@@ -126,6 +129,28 @@ function remaining(state: GameState): number {
   return total;
 }
 
+/** Câte secunde mai cere inelul, la producția de acum a avanposturilor (cu tot cu ce aduc meteoriții rămași). */
+function ringSeconds(state: GameState): number {
+  let total = -state.starlight.toNumber();
+  for (let i = state.segments; i < ringsAt(state.sector) * SEGMENTS_PER_RING; i++) total += SEGMENT_COST * SEGMENT_GROWTH ** i;
+  return total / starlightRate(state) - (meteoriteCount(state) - state.harvested.length) * METEORITE_STARLIGHT_SECONDS;
+}
+
+/** În sezonul cu Genesis Engine: avanpostul de îmbunătățit acum, dacă inelul e cel care ține sectorul pe loc. */
+function outpostOption(state: GameState): Option | null {
+  if (!isGenesisOpen(state) || isRingDone(state)) return null;
+  const rate = Math.max(income(state).toNumber(), 1e-9);
+  if (!isSectorBuilt(state) && ringSeconds(state) <= remaining(state) / rate) return null;
+  const world = bestOutpost(state);
+  const cost = world === null ? null : outpostCost(state, world);
+  if (world === null || cost === null) return null;
+  // La final nu mai merită un nivel care costă mai mult timp decât scurtează.
+  const after = upgradeOutpost({ ...state, energy: cost }, world);
+  if (cost.toNumber() / rate > ringSeconds(state) - ringSeconds({ ...after, energy: state.energy }) && isSectorBuilt(state) && state.energy.lt(cost)) return null;
+  return { cost, buy: (s) => upgradeOutpost(s, world), label: `avanpostul ${world + 1}` };
+}
+const isSectorBuilt = (state: GameState) => state.antenna && state.harvested.length >= meteoriteCount(state);
+
 /** Cea mai lungă pauză între două cumpărări, pe intervale de timp (minute). */
 function gaps(purchases: number[], windows: [number, number][]) {
   return windows.map(([from, to]) => {
@@ -154,8 +179,13 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
     if (production(state).gt(throughput(state))) coreLimited += DT;
 
     for (;;) {
+      if (canForge(state)) {
+        state = forgeSegment(state);
+        purchases.push(t);
+        continue;
+      }
       const best = choose(state);
-      const goal = objective(state);
+      const goal = outpostOption(state) ?? objective(state);
       const rate = Math.max(income(state).toNumber(), 1e-9);
       // Un upgrade merită doar dacă se amortizează înainte ca jucătorul să strângă tot ce a rămas din sector.
       const saving = goal !== null && (!best || best.score > remaining(state) / rate || (IMPULSE_SECONDS > 0 && state.energy.gte(goal.cost)));
@@ -163,7 +193,7 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
       if (!pick || state.energy.lt(pick.cost)) break;
       state = pick.buy(state);
       purchases.push(t);
-      if (pick.label.startsWith('deblocare') || pick === goal) {
+      if (pick.label.startsWith('deblocare') || (pick === goal && !pick.label.startsWith('avanpost'))) {
         lines.push(`${time(t)}  ${pick.label}   (venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)})`);
       }
     }
@@ -192,7 +222,8 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
     [10, 20],
     [20, 30],
     [30, 60],
-    [60, MINUTES],
+    [60, 138],
+    [140, MINUTES],
   ]);
   console.log(
     [
@@ -261,11 +292,14 @@ it('simulare: nivelurile, jucător relaxat, cu agenți', () => {
       if (!saving || state.energy.lt(perks[0].cost)) break;
       pass(perks[0].buy(state));
     }
-    if (!saving && !state.antenna) pass(buildAntenna(state), 'Antena');
-    while (!saving && state.antenna && !isSectorComplete(state)) {
-      const next = harvest(state, state.harvested.length);
-      if (next === state) break;
-      pass(next);
+    for (;;) {
+      if (canForge(state)) {
+        pass(forgeSegment(state));
+        continue;
+      }
+      const goal = saving ? null : (outpostOption(state) ?? objective(state));
+      if (!goal || state.energy.lt(goal.cost)) break;
+      pass(goal.buy(state), goal.label === 'Antena' ? goal.label : undefined);
     }
     if (isSectorComplete(state)) {
       levelTimes.push(t);
