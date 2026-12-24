@@ -11,6 +11,7 @@ Joc idle pentru Android și iOS, cu textele în engleză. Aceasta e a cincea ver
   - asteroidul: raza lui și distanța de la care clădirile trec pe modelul simplificat;
   - plăcile: mărimea parcelelor (preset A, B, C);
   - sectoarele: pragul, prețul Antenei și meteoriții fiecăruia;
+  - sezoanele: ce sectoare are fiecare (`SEASONS`);
   - capitolele, cu misiunile și upgrade-urile lor;
   - setul de nume (1–5), cu povestea fiecărei unități;
   - fabricile fiecărui sector (`SECTOR_FACTORIES`) și numele agenților (`AGENT_NAMES`);
@@ -60,7 +61,7 @@ Setările jocului (butonul cu glisoare, dreapta sus) au **View mode**, salvat î
 
 | Mod | Ce face |
 |---|---|
-| **Fixed** (implicit) | Camera la 35° față de sol, rotită cu 45° (colonia pe diagonală). Tragi ca să muți harta și ciupești ca să apropii (pe desktop, Ctrl + rotița). |
+| **Fixed** (implicit) | Camera la 35° față de sol, rotită cu 45° (colonia pe diagonală). Tragi ca să muți harta și ciupești ca să apropii (pe desktop, rotița). |
 | **Custom angle** | Un glisor pentru înclinarea camerei, între 20° și 75°. |
 | **Free cam** | Rotire liberă în jurul coloniei, înclinare, zoom și mutare. Cu două degete: ciupit = zoom, răsucit = rotire, trase în sus sau în jos = înclinare. Cu mouse-ul: trage cu click dreapta (sau Shift). |
 
@@ -74,10 +75,13 @@ Setările jocului (butonul cu glisoare, dreapta sus) au **View mode**, salvat î
 - **Reset camera** (în setări și butonul cu busola de pe hartă) readuce privirea de la pornire.
 - Limitele:
   - punctul privit rămâne deasupra hărții;
-  - zoom-ul rămâne între limitele modului: 6–26 de unități, respectiv 4,5–38 în modul liber;
+  - zoom-ul merge de la o singură clădire până la tot asteroidul: 2,6–75 de unități, respectiv 2,2–90 în modul liber;
+  - de aproape, camera se oprește deasupra clădirilor, iar obiectivul își îngustează unghiul, ca un teleobiectiv (`lens` din `cameraRig.ts`);
+  - peste 22 de unități etichetele își ascund numele, iar peste 40 dispar;
+  - când jocul aduce o țintă în față, distanța revine între 6 și 26;
   - în modul liber, înclinarea e între 14° și 86°;
   - camera stă mereu mai sus decât cea mai înaltă clădire, ca să nu intre în ea sau în sol.
-- Punctul apucat cu degetul rămâne sub deget. Recomandările, Info și misiunile aduc ținta în fața camerei, puțin sub mijloc, cu loc pentru card deasupra.
+- Punctul apucat cu degetul rămâne sub deget, fie că e pe sol, fie pe o clădire. La fel și la zoom. Recomandările, Info și misiunile aduc ținta în fața camerei, puțin sub mijloc, cu loc pentru card deasupra.
 
 ## Cardul
 
@@ -147,6 +151,17 @@ La trecerea prin portal, fabricile se reconstruiesc după lumea nouă, cu acelea
 | 7 | Stellar Heart | Winter Star | Fusion Anvil | Phoenix Nest | Pulsar Throne |
 | 8 | Singularity Gate | Glacier Gate | Titan Railgate | Inferno Gate | Eternity Gate |
 
+| # | 6 · Star Nursery | 7 · Time Ruins | 8 · Song Halls | 9 · Prism Heaven | 10 · The First Light | 11 · Violet Abyss |
+|---|---|---|---|---|---|---|
+| 1 | Dust Cradle | Sand Dredger | Drum Quarry | Color Mill | Dawn Anvil | Geode Cracker |
+| 2 | Nebula Churn | Sundial Furnace | Bell Foundry | Rainbow Press | Halo Kiln | Prism Crucible |
+| 3 | Dew Collector | Clepsydra Works | Flute Distillery | Bubble Refinery | Well of Light | Aether Fountain |
+| 4 | Spark Incubator | Pendulum Reactor | Bass Reactor | Kaleidoscope Reactor | Seraph Engine | Plasma Orchid |
+| 5 | Lullaby Tower | Clock Tower | Organ Spire | Spectrum Lighthouse | Dawn Spire | Resonance Fork |
+| 6 | Cloud Carousel | Astrolabe Vault | Harp Matrix | Chroma Cube | Lotus Archive | Echo Hourglass |
+| 7 | Newborn Star | Frozen Moment | Choir Star | Diamond Sun | Genesis Heart | Eclipse Crown |
+| 8 | Moonlit Gate | Yesterday Gate | Silence Gate | Rainbow Gate | Creation Gate | Void Gate |
+
 ## Nivelurile și stelele
 
 - **Nivel maxim:** 200. **Prețul nivelului următor:** `prețul de deblocare × 1,15^nivel`.
@@ -197,6 +212,8 @@ Câte unul pentru fiecare clădire care produce sau eliberează energie: cele op
 
 ## Sectoarele (nivelurile jocului)
 
+Sectoarele sunt grupate în **sezoane**. Sezonul 1, *The Way Out*, are 5 sectoare și se termină la marginea galaxiei. Sezonul 2, *Heart of Creation*, are 6 sectoare și construcția uriașă descrisă mai jos; se termină în Violet Abyss, în fața unei găuri negre. Panoul Sectors le arată pe sezoane și se deschide la sectorul curent. Propunerile pentru sezoanele următoare sunt în [`docs/SEASONS.md`](SEASONS.md).
+
 Un sector are patru etape:
 
 1. **Fabricile.** Le deblochezi în ordine. Bara din HUD arată drumul spre pragul de Stellar Energy al sectorului (toată energia strânsă de la început), în ordine de mărime.
@@ -213,8 +230,28 @@ Un sector are patru etape:
 | 3 | Iron Moon | 100af | 800ae | 14 | 1.60af | ×1,25 |
 | 4 | Crimson Nebula | 800af | 500af | 16 | 330af | ×1,2 |
 | 5 | Galactic Rim | 30.0ag | 1.00ag | 18 | 560af | ×1,2 |
+| 6 | Star Nursery | 200ag | 3.00ag | 20 | 600af | ×1,2 |
+| 7 | Time Ruins | 1.10ah | 60.0ag | 22 | 12.0ag | ×1,2 |
+| 8 | Song Halls | 10.0ah | 600ag | 24 | 120ag | ×1,2 |
+| 9 | Prism Heaven | 100ah | 5.50ah | 26 | 1.10ah | ×1,2 |
+| 10 | The First Light | 1.20ai | 45.0ah | 28 | 9.00ah | ×1,2 |
+| 11 | Violet Abyss | 14.0ai | 300ah | 30 | 60.0ah | ×1,2 |
 
 După ultimul sector nu mai apare portal: HUD-ul arată „All sectors complete”.
+
+## Genesis Engine (construcția uriașă)
+
+Mecanica sezonului *Heart of Creation*. Toate hărțile terminate lucrează împreună la o singură construcție, care se vede crescând pe cer.
+
+- **Avanposturile.** Fiecare hartă terminată trimite Starlight. O îmbunătățești cu Stellar Energy: producția crește cu nivelul și se dublează la fiecare 10 niveluri. Hărțile mai noi trimit mai mult, dar costă mai mult. Eticheta „Best” arată unde merită banii acum.
+- **Segmentele.** Cu Starlight forjezi segmente. Fiecare înmulțește toată producția cu 1,25, pentru totdeauna.
+- **Inelele.** Fiecare hartă a sezonului își are inelul ei, din 8 segmente: Cradle, Hour, Choir, Prism, Dawn și Abyss. Portalul se deschide doar cu toți meteoriții culeși și inelul întreg.
+- **Finalul.** La al 48-lea segment, în Violet Abyss, se aprinde o stea nouă lângă gaura neagră. Producția e atunci de peste 44.000 de ori mai mare decât fără construcție.
+- Fiecare meteorit cules aduce Starlight cât 30 de secunde de producție.
+- Avanposturile trimit Starlight și cât jocul e închis.
+- Când se termină un inel, panoul se închide și cerul rămâne liber 2 secunde, ca aprinderea să se vadă. Abia apoi vine mesajul.
+
+Regulile sunt în `src/game/genesis.ts`, valorile în `balance.ts`, iar desenul în `src/scene/genesisEngine.ts`.
 
 ## Misiunile, pe capitole
 
@@ -223,7 +260,7 @@ Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata 
 - arată implicit capitolul curent: capitolul 1 = sectorul 1 și așa mai departe;
 - capitolele trecute se deschid din tab-uri, iar cele viitoare au lacăt;
 - fiecare rând are o bară de progres și starea: „Locked”, „In progress” sau „Done”;
-- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena și meteoriții sectorului;
+- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena și meteoriții sectorului, iar în *Heart of Creation* și inelul sau nivelul unui avanpost;
 - **upgrade-urile** sunt trepte din Perks;
 - o atingere pe o misiune duce la unitatea ei, iar una pe un upgrade deschide Perks.
 
@@ -234,6 +271,12 @@ Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata 
 | 3 · Iron and Fire | 3 | 8 | 3 |
 | 4 · The Red Veil | 4 | 5 | 0 |
 | 5 · Edge of the Galaxy | 5 | 4 | 0 |
+| 6 · Where Stars Are Born | 6 | 5 | 0 |
+| 7 · The Oldest Clock | 7 | 5 | 0 |
+| 8 · A Song for the Dark | 8 | 5 | 0 |
+| 9 · Every Color at Once | 9 | 5 | 0 |
+| 10 · Let There Be Light | 10 | 5 | 0 |
+| 11 · Song of the Void | 11 | 5 | 0 |
 
 Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în salvare.
 
@@ -243,7 +286,7 @@ Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în s
   - butoanele Info (stânga), misiuni și setări (dreapta), cu energia și venitul între ele;
   - butonul sectorului, cu bara etapei curente;
   - trei upgrade-uri recomandate. Atingerea uneia aduce clădirea în față și îi deschide cardul.
-- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți) și Perks (cu numărul de perkuri pe care ți le permiți).
+- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți), Genesis (doar în *Heart of Creation*, cu numărul de segmente și avanposturi pe care ți le permiți) și Perks (cu numărul de perkuri pe care ți le permiți).
 
 ## Absența
 
@@ -257,7 +300,8 @@ Versiunea 4 adaugă:
 - unitățile nedeschise (punctul roșu);
 - Antena;
 - meteoriții culeși;
-- agenții angajați, cu starea lor (pornit sau oprit). O salvare fără ei înseamnă că nu e angajat niciunul.
+- agenții angajați, cu starea lor (pornit sau oprit). O salvare fără ei înseamnă că nu e angajat niciunul;
+- Starlight, segmentele forjate și nivelurile avanposturilor. O salvare fără ele începe construcția de la zero.
 
 O salvare din versiunea 3 se citește mai departe, cu progresul păstrat. Preferințele (modul camerei) se salvează separat.
 
@@ -284,10 +328,18 @@ Sub 1.000, numerele apar întregi. Peste, apar cu cel mult trei cifre semnificat
 | Nivelul 3 | +20:10 |
 | Nivelul 4 | +21:02 |
 | Nivelul 5 | +26:03 |
+| Nivelul 6 | +28:30 |
+| Nivelul 7 | +29:37 |
+| Nivelul 8 | +31:00 |
+| Nivelul 9 | +32:15 |
+| Nivelul 10 | +33:09 |
+| Nivelul 11 | +34:39 |
+| **Total** | **298:51** |
 
 - În primele 5 minute, între două cumpărări sunt cel mult 30 de secunde.
 - Jucătorul optim lasă Antena și meteoriții la final, când upgrade-urile nu mai merită. Un jucător obișnuit îi cumpără pe parcurs, deci termină ceva mai târziu.
 - După aproximativ o oră, toate clădirile ajung la maxim. Sectoarele 4 și 5 înseamnă mai ales meteoriți, cu ×2 la fiecare sector.
+- Din sectorul 6, creșterea vine din Genesis Engine: segmentele înmulțesc producția, iar avanposturile sunt locul nou în care merg banii.
 
 ### Cu agenți
 
@@ -300,6 +352,8 @@ A doua simulare joacă relaxat: jucătorul se uită la joc din când în când, 
 | Nivelul 3 | 62:36 | 63:50 |
 | Nivelul 4 | 83:38 | 85:10 |
 | Nivelul 5 | 109:41 | 111:20 |
+| Nivelul 6 | 138:11 | 140:00 |
+| Nivelul 11 | 298:51 | 301:10 |
 
 Agenții nu fac jocul mai scurt: îl fac mai puțin obositor. Nivelul 1 cere aproximativ 160 de atingeri.
 
@@ -325,13 +379,13 @@ Partea de noapte a unui asteroid, pe ecran vertical. Fiecare unitate are o lumin
 - **Litere:** Chakra Petch (găzduit local) pentru cifre, titluri și butoane; fontul sistemului pentru restul.
 - **Iconițe:** desenate în SVG, cu același contur (fără emoji).
 - **Clădirile:**
-  - în scenă, modele 3D low-poly din `src/scene/models.ts` (sectorul 1, nucleul și Antena) și `src/scene/factories/` (sectoarele 2–5);
+  - în scenă, modele 3D low-poly din `src/scene/models.ts` (sectorul 1, nucleul și Antena) și `src/scene/factories/` (celelalte sectoare);
   - în meniuri, ilustrațiile din `src/assets/factories/`: SVG pentru sectorul 1, poze ale modelelor pentru celelalte;
-  - fiecare sector are materialele lui: metal vechi, gheață, fier ruginit, obsidian cu rubin, aur cu fildeș;
+  - fiecare sector are materialele lui: metal vechi, gheață, fier ruginit, obsidian cu rubin, aur cu fildeș, jucării pastel, ceasuri de nisip, instrumente muzicale, curcubeu, marmură cu aur, ametist cu perlă;
   - primele sunt metalice și rudimentare, ultimele eterice și luminoase.
 
 ## Mai târziu
 
 - Modelele 3D și texturile finale (prompturile sunt în [`docs/art/prompts-3d.md`](art/prompts-3d.md)).
-- Conținut după sectorul 5: alte hărți sau un prestige.
+- Celelalte sezoane: hărți, o mecanică nouă în fiecare și minijocuri (propunerea e în [`docs/SEASONS.md`](SEASONS.md)).
 - Sunete și boost-uri temporare.
