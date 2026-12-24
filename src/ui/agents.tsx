@@ -1,6 +1,6 @@
 // Agenții în interfață: portretul roboțelului și butonul lui (angajare, apoi pornit/oprit).
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { MAX_LEVEL, type Owner } from '../data/balance';
 import { AGENT_NAMES } from '../data/config';
 import { agentCost, canHire, hireAgent, isHired, isWorking, setWorking } from '../game/agents';
@@ -35,6 +35,47 @@ function Gear({ shape, color }: { shape: AgentGear['shape']; color: string }) {
       return <Path d="M9 18C3 15 3 8 7 3c0 5 2 8 7 11ZM31 18c6-3 6-10 2-15 0 5-2 8-7 11ZM16 16l4-9 4 9Z" fill={color} />;
     case 'crown':
       return <Path d="M9 17 7 6l7 5 6-8 6 8 7-5-2 11Z" fill={color} />;
+    case 'wizard':
+      return <Path d="M4 16.5c2-1.6 5-2.4 8-2.8L17 5c2-3 7-4 11-2-3 0-4 1.5-3.5 3.5l2.5 7.2c3.5.4 6.5 1.2 9 2.8-5 2.4-27 2.4-32 0Z" fill={color} />;
+    case 'nightcap':
+      return (
+        <>
+          <Path d="M8 16C9 7 16 3 23 5c6 1.5 9 6 11 11-3-2-6-3-9-2l1 2Z" fill={color} />
+          <Rect x="6" y="13.5" width="23" height="4.5" rx="2.2" fill="#ffffff" />
+          <Circle cx="34.5" cy="17.5" r="3" fill="#ffffff" />
+        </>
+      );
+    case 'pharaoh':
+      return (
+        <>
+          <Path d="M7 33V13C8 7 13 4 20 4s12 3 13 9v20h-3.5V17h-19v16Z" fill={color} />
+          <Path d="M8 13.5h24M11 8.5h18" stroke="#f2d48a" strokeWidth="2" />
+          <Path d="M18.5 13V8.5a1.5 1.5 0 0 1 3 0V13Z" fill="#f2c552" />
+        </>
+      );
+    case 'headphones':
+      return (
+        <>
+          <Path d="M7 23V18C7 10 12 5.5 20 5.5S33 10 33 18v5" fill="none" stroke={color} strokeWidth="3.2" />
+          <Rect x="3.5" y="19" width="6.5" height="11" rx="3" fill={color} />
+          <Rect x="30" y="19" width="6.5" height="11" rx="3" fill={color} />
+        </>
+      );
+    case 'unicorn':
+      return (
+        <>
+          <Path d="M17 15.5 20 1.5l3 14Z" fill="#ffd257" />
+          <Path d="M8 16.5 9 8l5.5 6ZM32 16.5 31 8l-5.5 6Z" fill={color} />
+          <Path d="M13.5 16c.5-3.5 3.5-4.5 6.5-3s4.5 1 6.5 3Z" fill={color} />
+        </>
+      );
+    case 'halo':
+      return (
+        <>
+          <Ellipse cx="20" cy="7" rx="10" ry="3.2" fill="none" stroke={color} strokeWidth="2.6" />
+          <Path d="M7 22C2 21 .5 17 .8 13c3 1 6 3 6.7 6ZM33 22c5-1 6.5-5 6.2-9-3 1-6 3-6.7 6Z" fill={color} />
+        </>
+      );
   }
 }
 

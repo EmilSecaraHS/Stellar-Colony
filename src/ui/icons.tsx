@@ -1,6 +1,6 @@
 // Iconițele jocului, desenate ca SVG pe o grilă de 24, cu același contur. Culoarea vine din `color` (currentColor).
 import type { ReactNode } from 'react';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 export interface IconProps {
   size?: number;
@@ -34,6 +34,23 @@ export const EnergyIcon = (props: IconProps) => (
       strokeWidth={1.2}
     />
   </Icon>
+);
+
+/** Starlight: o scânteie cu patru raze ascuțite și două puncte lângă ea. */
+export const StarlightIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M11 4c.7 5 2 6.9 7 8-5 1.1-6.3 3-7 8-.7-5-2-6.9-7-8 5-1.1 6.3-3 7-8Z" fill="currentColor" strokeWidth={1} />
+    <Path d="M19 3.2v3M17.5 4.7h3M19.5 18.5v2" strokeWidth={1.8} />
+  </Icon>
+);
+
+/** Genesis Engine: o stea în mijlocul a două inele care se încrucișează. */
+export const GenesisIcon = ({ size = 20, color = '#e9eefb' }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round">
+    <Ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(32 12 12)" />
+    <Ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-32 12 12)" />
+    <Circle cx="12" cy="12" r="2.9" fill={color} stroke="none" />
+  </Svg>
 );
 
 export const ClockIcon = (props: IconProps) => (

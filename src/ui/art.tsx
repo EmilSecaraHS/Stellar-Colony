@@ -1,5 +1,5 @@
 // Ilustrația fiecărei unități, pentru meniuri. Sectorul 1, nucleul și Antena sunt desenate în SVG; fabricile
-// sectoarelor 2–5 sunt poze ale modelelor 3D, făcute cu `node scripts/portraits.mjs` (vezi README).
+// celorlalte sectoare sunt poze ale modelelor 3D, făcute cu `node scripts/portraits.mjs` (vezi README).
 import type { FC } from 'react';
 import { Image, type ImageSourcePropType } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
@@ -39,7 +39,7 @@ const photo = (source: ImageSourcePropType): Art =>
     return <Image source={source} style={{ width: Number(width), height: Number(height) }} resizeMode="contain" />;
   };
 
-/** Sectoarele 2–5. Metro cere ca fiecare fișier să fie scris întreg aici. */
+/** Sectoarele de la 2 încolo. Metro cere ca fiecare fișier să fie scris întreg aici. */
 const PHOTOS: readonly Record<FactoryId, Art>[] = [
   {
     f1: photo(require('../assets/factories/sector-2/f1.png')),
@@ -80,6 +80,66 @@ const PHOTOS: readonly Record<FactoryId, Art>[] = [
     f6: photo(require('../assets/factories/sector-5/f6.png')),
     f7: photo(require('../assets/factories/sector-5/f7.png')),
     f8: photo(require('../assets/factories/sector-5/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-6/f1.png')),
+    f2: photo(require('../assets/factories/sector-6/f2.png')),
+    f3: photo(require('../assets/factories/sector-6/f3.png')),
+    f4: photo(require('../assets/factories/sector-6/f4.png')),
+    f5: photo(require('../assets/factories/sector-6/f5.png')),
+    f6: photo(require('../assets/factories/sector-6/f6.png')),
+    f7: photo(require('../assets/factories/sector-6/f7.png')),
+    f8: photo(require('../assets/factories/sector-6/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-7/f1.png')),
+    f2: photo(require('../assets/factories/sector-7/f2.png')),
+    f3: photo(require('../assets/factories/sector-7/f3.png')),
+    f4: photo(require('../assets/factories/sector-7/f4.png')),
+    f5: photo(require('../assets/factories/sector-7/f5.png')),
+    f6: photo(require('../assets/factories/sector-7/f6.png')),
+    f7: photo(require('../assets/factories/sector-7/f7.png')),
+    f8: photo(require('../assets/factories/sector-7/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-8/f1.png')),
+    f2: photo(require('../assets/factories/sector-8/f2.png')),
+    f3: photo(require('../assets/factories/sector-8/f3.png')),
+    f4: photo(require('../assets/factories/sector-8/f4.png')),
+    f5: photo(require('../assets/factories/sector-8/f5.png')),
+    f6: photo(require('../assets/factories/sector-8/f6.png')),
+    f7: photo(require('../assets/factories/sector-8/f7.png')),
+    f8: photo(require('../assets/factories/sector-8/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-9/f1.png')),
+    f2: photo(require('../assets/factories/sector-9/f2.png')),
+    f3: photo(require('../assets/factories/sector-9/f3.png')),
+    f4: photo(require('../assets/factories/sector-9/f4.png')),
+    f5: photo(require('../assets/factories/sector-9/f5.png')),
+    f6: photo(require('../assets/factories/sector-9/f6.png')),
+    f7: photo(require('../assets/factories/sector-9/f7.png')),
+    f8: photo(require('../assets/factories/sector-9/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-10/f1.png')),
+    f2: photo(require('../assets/factories/sector-10/f2.png')),
+    f3: photo(require('../assets/factories/sector-10/f3.png')),
+    f4: photo(require('../assets/factories/sector-10/f4.png')),
+    f5: photo(require('../assets/factories/sector-10/f5.png')),
+    f6: photo(require('../assets/factories/sector-10/f6.png')),
+    f7: photo(require('../assets/factories/sector-10/f7.png')),
+    f8: photo(require('../assets/factories/sector-10/f8.png')),
+  },
+  {
+    f1: photo(require('../assets/factories/sector-11/f1.png')),
+    f2: photo(require('../assets/factories/sector-11/f2.png')),
+    f3: photo(require('../assets/factories/sector-11/f3.png')),
+    f4: photo(require('../assets/factories/sector-11/f4.png')),
+    f5: photo(require('../assets/factories/sector-11/f5.png')),
+    f6: photo(require('../assets/factories/sector-11/f6.png')),
+    f7: photo(require('../assets/factories/sector-11/f7.png')),
+    f8: photo(require('../assets/factories/sector-11/f8.png')),
   },
 ];
 

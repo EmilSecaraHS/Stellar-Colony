@@ -1,7 +1,7 @@
 // @refresh reset
 // (Doar în dezvoltare: după o modificare în cod, harta se reface cu totul. Altfel scena se închide și rămâne neagră.)
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureStateManager, useManualGesture, type TouchData } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -19,6 +19,7 @@ import {
 import { watchVisibility } from '../platform/lifecycle';
 import { ColonyScene, type SceneOverlay, type TouchPoint, type ViewSettings } from '../scene/ColonyScene';
 import { MAX_TOKENS } from '../scene/effects';
+import { clamp } from '../scene/cameraRig';
 import { LIGHT, nameOf } from './factories';
 import { formatAmount } from './format';
 import { LockIcon } from './icons';
@@ -235,10 +236,10 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
       scene.setActive(active.current);
       // În dezvoltare, scena se poate inspecta din consolă (de exemplu pentru verificarea atingerilor).
       if (__DEV__) {
-        const tools = globalThis as unknown as { colonyScene?: ColonyScene; colonyPortraits?: () => Promise<number> };
+        const tools = globalThis as unknown as { colonyScene?: ColonyScene; colonyPortraits?: (only?: number) => Promise<number> };
         tools.colonyScene = scene;
         // Pozele fabricilor pentru meniuri (vezi src/scene/portraits.ts); în jocul publicat, modulul lipsește.
-        if (Platform.OS === 'web') tools.colonyPortraits = () => (require('../scene/portraits') as typeof import('../scene/portraits')).takePortraits();
+        if (Platform.OS === 'web') tools.colonyPortraits = (only) => (require('../scene/portraits') as typeof import('../scene/portraits')).takePortraits(only);
       }
     },
     [overlay],
@@ -294,9 +295,26 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
     },
   });
 
+  // Pe web, rotița mouse-ului (sau ciupitul pe touchpad, care vine tot ca rotiță, cu Ctrl) face zoom.
+  const viewport = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = viewport.current as unknown as HTMLElement | null;
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const box = node.getBoundingClientRect();
+      const step = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0016);
+      sceneRef.current?.zoomAt(Math.exp(step), e.clientX - box.left, e.clientY - box.top);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }, []);
+
   return (
     <GestureDetector gesture={gesture}>
       <View
+        ref={viewport}
         style={styles.viewport}
         collapsable={false}
         onLayout={(e: LayoutChangeEvent) => {

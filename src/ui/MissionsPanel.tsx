@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CORE } from '../data/balance';
-import { CHAPTERS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
+import { CORE, SEGMENTS_PER_RING } from '../data/balance';
+import { CHAPTERS, RING_NAMES, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import { ANTENNA, antennaCost, income, levelCost, perkOffer, type GameState, type UnitId } from '../game/engine';
+import { ringsAt, ringSegments } from '../game/genesis';
 import {
   chapterCount,
   chapterMeteorites,
@@ -19,7 +20,7 @@ import { Bar, Thumb } from './decor';
 import { artOf, METEORITE_ART, type Art } from './art';
 import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
-import { CheckIcon, EnergyIcon, LockIcon, MissionsIcon } from './icons';
+import { CheckIcon, EnergyIcon, GenesisIcon, LockIcon, MissionsIcon, StarlightIcon } from './icons';
 import { SectionHead, Sheet } from './panels';
 import { C, display } from './theme';
 import { Txt } from './Txt';
@@ -32,13 +33,20 @@ interface MissionsPanelProps {
   onMeteorite: () => void;
   /** Deschide panoul Perks. */
   onPerks: () => void;
+  /** Deschide panoul Genesis Engine. */
+  onGenesis: () => void;
   onClose: () => void;
 }
 
 const STATUS_LABEL = { locked: 'Locked', active: 'In progress', done: 'Done' } as const;
 
-/** Iconița unui rând: ilustrația unei unități sau energia. */
-type RowIcon = { art: Art } | 'energy';
+/** Iconița unui rând: ilustrația unei unități sau un semn (energia, Genesis Engine, Starlight). */
+type RowIcon = { art: Art } | keyof typeof SIGNS;
+const SIGNS = {
+  energy: <EnergyIcon size={20} color={C.amber} />,
+  genesis: <GenesisIcon size={22} color={C.starlight} />,
+  starlight: <StarlightIcon size={20} color={C.starlight} />,
+};
 
 interface RowProps {
   icon: RowIcon;
@@ -55,11 +63,11 @@ function Row({ icon, title, progress, value, onPress }: RowProps) {
   const statusColors = { locked: [C.hull3, C.textDim], active: ['rgba(255, 181, 71, 0.14)', C.amber2], done: ['rgba(126, 226, 184, 0.14)', C.done] }[status];
   const body: ReactNode = (
     <>
-      {icon === 'energy' ? (
+      {typeof icon === 'string' ? (
         <View style={styles.energyIcon}>
           <Thumb art={EmptyArt} size={34} radius={8} />
           <View style={[StyleSheet.absoluteFill, styles.center]}>
-            <EnergyIcon size={20} color={C.amber} />
+            {SIGNS[icon]}
           </View>
         </View>
       ) : (
@@ -144,6 +152,28 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
           onPress={progress.status === 'active' ? () => props.onUnit(ANTENNA) : undefined}
         />
       );
+    case 'ring':
+      return (
+        <Row
+          key={key}
+          icon="genesis"
+          title={`Finish the ${RING_NAMES[ringsAt(sector) - 1]}`}
+          progress={progress}
+          value={`${ringSegments(state)}/${SEGMENTS_PER_RING}`}
+          onPress={progress.status === 'active' ? props.onGenesis : undefined}
+        />
+      );
+    case 'outpost':
+      return (
+        <Row
+          key={key}
+          icon="starlight"
+          title={`Upgrade an outpost to level ${mission.level}`}
+          progress={progress}
+          value={`Lv ${Math.max(1, ...state.outposts)}/${mission.level}`}
+          onPress={progress.status === 'active' ? props.onGenesis : undefined}
+        />
+      );
     case 'meteorites':
       return (
         <Row
@@ -183,7 +213,9 @@ function upgradeIcon(upgrade: ChapterUpgrade, sector: number): RowIcon {
  */
 export function MissionsPanel(props: MissionsPanelProps) {
   const { state, onPerks, onClose } = props;
-  const [shown, setShown] = useState(() => chapterOf(state.sector));
+  const current = chapterOf(state.sector);
+  const [shown, setShown] = useState(current);
+  const tabs = useRef<ComponentRef<typeof ScrollView>>(null);
   const chapter = CHAPTERS[shown];
   const { done, total } = chapterCount(state, shown);
 
@@ -194,7 +226,7 @@ export function MissionsPanel(props: MissionsPanelProps) {
       subtitle={`Chapter ${shown + 1} · ${chapter.title} · ${done}/${total} done`}
       onClose={onClose}
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsContent} accessibilityRole="tablist">
+      <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsContent} accessibilityRole="tablist">
         {CHAPTERS.map((item, i) => {
           const when = chapterState(state, i);
           const selected = i === shown;
@@ -206,6 +238,8 @@ export function MissionsPanel(props: MissionsPanelProps) {
               accessibilityLabel={`Chapter ${i + 1}, ${item.title}${when === 'future' ? ', locked' : when === 'past' ? ', finished' : ''}`}
               disabled={when === 'future'}
               onPress={() => setShown(i)}
+              // Rândul se deschide la capitolul curent, cu cel dinainte la vedere.
+              onLayout={i === current ? (e) => tabs.current?.scrollTo({ x: Math.max(e.nativeEvent.layout.x - 90, 0), animated: false }) : undefined}
               style={[styles.tab, selected && styles.tabOn, when === 'future' && styles.tabOff]}
             >
               {when === 'future' && <LockIcon size={13} color={C.textDim} />}

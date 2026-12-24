@@ -37,6 +37,8 @@ export const C = {
   doneBar: '#3fcf98',
   antennaGlow: '#dfe9ff',
   portal: '#8f7bff',
+  /** Starlight: moneda Genesis Engine. */
+  starlight: '#8fe9ff',
 } as const;
 
 /** Chakra Petch, pentru cifre, titluri și butoane. Fiecare grosime e un font separat în React Native. */

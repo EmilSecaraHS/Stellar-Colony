@@ -1,5 +1,6 @@
 // Cardurile pentru finalul sectorului: Antena (ultima unitate) și meteoriții de cules.
 import { FACTORIES } from '../data/balance';
+import { RING_NAMES } from '../data/config';
 import {
   ANTENNA,
   antennaCost,
@@ -7,11 +8,14 @@ import {
   canBuildAntenna,
   canHarvest,
   harvest,
+  hasNextSector,
   isAntennaAvailable,
   meteoriteCost,
   meteoriteCount,
+  meteoriteStarlight,
   type GameState,
 } from '../game/engine';
+import { isRingDone, ringsAt } from '../game/genesis';
 import { AnchoredCard } from './AnchoredCard';
 import { BuyButton, BuyText, buyEnergy, CardBar, CardNote, CardTitle } from './cardParts';
 import { nameOf } from './factories';
@@ -34,6 +38,12 @@ function HarvestBar({ state }: { state: GameState }) {
   return <CardBar fill={done / count} text={`${done}/${count}`} />;
 }
 
+/** Ce mai cere sectorul ca să se termine, după Antenă: meteoriții și, în Heart of Creation, inelul lui. */
+export function finishText(state: GameState): string {
+  const ring = isRingDone(state) ? '' : ` and finish the ${RING_NAMES[ringsAt(state.sector) - 1]}`;
+  return `Harvest them all${ring} to ${hasNextSector(state) ? 'open the portal' : 'finish the season'}.`;
+}
+
 /** Antena: se construiește o dată pe sector, după ultima fabrică, și deschide etapa meteoriților. */
 export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardProps) {
   const built = state.antenna;
@@ -44,7 +54,7 @@ export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardP
   return (
     <AnchoredCard anchor={anchor} bounds={bounds} label={name} onClose={onClose}>
       <CardTitle level={built ? 'Online' : 'Locked'} name={name} fresh={state.unseen.includes(ANTENNA)} />
-      <CardNote>{built ? 'Meteorites harvested' : `Finds ${meteoriteCount(state)} meteorites. Harvest them all to open the portal.`}</CardNote>
+      <CardNote>{built ? 'Meteorites harvested' : `Finds ${meteoriteCount(state)} meteorites. ${finishText(state)}`}</CardNote>
       {built ? (
         <HarvestBar state={state} />
       ) : (
@@ -79,6 +89,7 @@ export function MeteoriteCard({ state, index, anchor, bounds, onAct, onClose }: 
     <AnchoredCard anchor={anchor} bounds={bounds} label="Meteorite" onClose={onClose}>
       <CardTitle level="Meteorite" name="Stellar ore inside" />
       <HarvestBar state={state} />
+      {cost && meteoriteStarlight(state) > 0 && <CardNote>+{formatAmount(meteoriteStarlight(state))} Starlight</CardNote>}
       <BuyButton
         ready={canBuy}
         disabled={cost === null}

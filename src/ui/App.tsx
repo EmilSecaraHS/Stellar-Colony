@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACTORIES, type Owner } from '../data/balance';
-import { LEVELS } from '../data/config';
+import { LEVELS, RING_NAMES } from '../data/config';
 import {
   ANTENNA,
   isAntennaAvailable,
@@ -13,6 +13,7 @@ import {
   travel,
   type GameState,
 } from '../game/engine';
+import { canForge, genesisBoost, isGenesisDone, isGenesisOpen, isRingDone, outpostCount, ringsAt } from '../game/genesis';
 import type { LoadStatus } from '../game/session';
 import { watchBack } from '../platform/back';
 import { useLocalTools } from '../platform/localTools';
@@ -21,11 +22,14 @@ import type { ViewSettings } from '../scene/ColonyScene';
 import { countHirableAgents } from './agents';
 import { AgentsPanel } from './AgentsPanel';
 import { ColonyView, type MapControl } from './ColonyView';
+import { Glow } from './decor';
 import { FactoryCard } from './FactoryCard';
 import { loreOf, nameOf } from './factories';
-import { AntennaCard, MeteoriteCard } from './GoalCards';
+import { countOutpostUpgrades, GenesisPanel } from './GenesisPanel';
+import { AntennaCard, finishText, MeteoriteCard } from './GoalCards';
+import { formatRate } from './format';
 import { Hud } from './Hud';
-import { AgentsIcon, CloseIcon, CompassIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
+import { AgentsIcon, CloseIcon, CompassIcon, GenesisIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon } from './icons';
 import { InfoPanel } from './InfoPanel';
 import { meteoriteSpots } from './mapLayout';
 import { MissionsPanel } from './MissionsPanel';
@@ -42,7 +46,7 @@ import { useGame } from './useGame';
 import { Warp, WARP_MS } from './Warp';
 import { WelcomeDialog } from './WelcomeDialog';
 
-type Panel = 'agents' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
+type Panel = 'agents' | 'genesis' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings';
 
 interface OpenCard {
   target: TargetId;
@@ -62,15 +66,18 @@ interface Toast {
 }
 
 const TOAST_MS = 5200;
+/** Cât se vede cerul liber când se termină un inel, înainte să vină mesajul peste el. */
+const RING_SHOW_MS = 2000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul. */
+/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul, Genesis Engine. */
 interface Seen {
   unlocked: Set<Owner>;
   sector: number;
   antenna: boolean;
   portal: boolean;
+  segments: number;
 }
 
 /** Următorul meteorit de cules: cel mai aproape de nucleu dintre cei rămași. */
@@ -205,7 +212,7 @@ export function App() {
     if (__DEV__ && game) (globalThis as unknown as { colonyGame?: Pick<typeof game, 'act' | 'getState'> }).colonyGame = { act: game.act, getState: game.getState };
   }, [game?.act, game?.getState]);
 
-  /** Butonul sectorului din HUD duce la pasul următor: Antena, un meteorit sau portalul. */
+  /** Butonul sectorului din HUD duce la pasul următor: Antena, un meteorit, inelul sau portalul. */
   const showObjective = useCallback(() => {
     if (!state) return;
     const stage = sectorStage(state);
@@ -213,9 +220,14 @@ export function App() {
     else if (stage === 'meteorites') {
       const next = nextMeteorite(state);
       if (next) void focusAndOpen(next);
-    } else if (stage === 'portal') void focusAndOpen(PORTAL_ID);
+    } else if (stage === 'ring') openPanel('genesis');
+    else if (stage === 'portal') void focusAndOpen(PORTAL_ID);
     else openPanel('sectors');
   }, [state, focusAndOpen, openPanel]);
+
+  // Mesajul unui inel terminat vine abia după ce se aprinde inelul pe cer.
+  const ringTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(ringTimer.current), []);
 
   // Povestea urcă odată cu cifrele: o fabrică nouă își spune povestea, Antena anunță meteoriții,
   // portalul se arată când se deschide, iar un sector nou își anunță bonusul.
@@ -224,18 +236,39 @@ export function App() {
     const unlocked = new Set(FACTORIES.filter((f) => state.levels[f.id] > 0).map((f) => f.id));
     const portal = isPortalOpen(state);
     const before = seen.current;
-    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal };
+    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal, segments: state.segments };
     if (!before) return;
     const fresh = [...unlocked].find((id) => !before.unlocked.has(id));
     if (fresh) showToast(nameOf(fresh, state.sector), loreOf(fresh, state.sector));
     if (state.antenna && !before.antenna && state.sector === before.sector) {
-      showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony. Harvest them all to open the portal.`);
+      showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony. ${finishText(state)}`);
     }
-    if (portal && !before.portal) {
+    // Un inel terminat se vede pe cer: panoul se închide și camera revine la privirea de la pornire.
+    const ringDone = state.segments > before.segments && state.sector === before.sector && isRingDone(state);
+    const opened = portal && !before.portal;
+    if (ringDone) {
+      setPanel(null);
+      mapRef.current?.resetCamera();
+      const boost = `All output is now ×${formatRate(genesisBoost(state))}.`;
+      clearTimeout(ringTimer.current);
+      ringTimer.current = setTimeout(() => {
+        if (isGenesisDone(state)) showToast('A new star is burning', `The Genesis Engine is complete, and the colony has lit a star of its own. ${boost}`);
+        else showToast(`${RING_NAMES[ringsAt(state.sector) - 1]} complete`, opened ? `${boost} The portal to ${LEVELS[state.sector + 1].name} is open.` : boost);
+        if (opened) void mapRef.current?.focus(PORTAL_ID);
+      }, RING_SHOW_MS);
+    } else if (opened) {
       showToast('Portal open', `Tap the portal to travel to ${LEVELS[state.sector + 1].name}.`);
       void mapRef.current?.focus(PORTAL_ID);
     }
-    if (state.sector > before.sector) {
+    if (state.sector > before.sector && isGenesisOpen(state)) {
+      const ring = RING_NAMES[ringsAt(state.sector) - 1];
+      showToast(
+        `Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`,
+        isGenesisOpen({ sector: before.sector })
+          ? `${LEVELS[state.sector - 1].name} now sends Starlight too. Forge the ${ring} next. Every building makes ×${2 ** state.sector}.`
+          : `This is where stars are born. Your ${outpostCount(state)} finished worlds send Starlight: open Genesis and forge the ${ring}.`,
+      );
+    } else if (state.sector > before.sector) {
       showToast(`Sector ${state.sector + 1} · ${LEVELS[state.sector].name}`, `The factories were rebuilt for this world, at the same levels. Every building now makes ×${2 ** state.sector}.`);
     }
   }, [state, showToast]);
@@ -289,6 +322,8 @@ export function App() {
   const notice = noticeClosed ? undefined : NOTICES[game.status];
   const affordablePerks = countAffordablePerks(state);
   const hirableAgents = countHirableAgents(state);
+  const outpostUpgrades = countOutpostUpgrades(state);
+  const forgeReady = canForge(state);
   const cardProps = card && { state, anchor: card.anchor, bounds: card.bounds, onAct: game.act, onClose: closeCard };
   const openIndex = card ? meteoriteIndex(card.target) : null;
 
@@ -395,6 +430,23 @@ export function App() {
             </View>
           )}
         </Pressable>
+        {isGenesisOpen(state) && (
+          <Pressable
+            onPress={() => openPanel('genesis')}
+            accessibilityRole="button"
+            accessibilityLabel={forgeReady ? 'Genesis, a segment is ready to forge' : outpostUpgrades > 0 ? `Genesis, ${outpostUpgrades} outposts can be upgraded` : 'Genesis'}
+            style={({ pressed }) => [styles.dockButton, pressed && styles.dockPressed]}
+          >
+            <GenesisIcon size={23} color={C.starlight} />
+            <Txt style={styles.dockText}>Genesis</Txt>
+            {outpostUpgrades > 0 && (
+              <View style={styles.count}>
+                <Txt style={styles.countText}>{outpostUpgrades}</Txt>
+              </View>
+            )}
+            {forgeReady && <Glow inset={0} radius={12} color={C.starlight} haze="rgba(143, 233, 255, 0.45)" />}
+          </Pressable>
+        )}
         <Pressable
           onPress={() => openPanel('perks')}
           accessibilityRole="button"
@@ -412,10 +464,11 @@ export function App() {
       </View>
 
       {panel === 'agents' && <AgentsPanel state={state} onAct={game.act} onClose={closeAll} />}
+      {panel === 'genesis' && isGenesisOpen(state) && <GenesisPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'perks' && <PerksPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'info' && <InfoPanel state={state} onPick={focusAndOpen} onClose={closeAll} />}
       {panel === 'missions' && (
-        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onClose={closeAll} />
+        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onGenesis={() => openPanel('genesis')} onClose={closeAll} />
       )}
       {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll}>{tools.settings?.(localGame)}</SettingsPanel>}
       {panel === 'sectors' && <SectorMap state={state} onShowPortal={() => void focusAndOpen(PORTAL_ID)} onClose={closeAll} />}

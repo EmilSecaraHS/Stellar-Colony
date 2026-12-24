@@ -55,13 +55,13 @@ interface BuyButtonProps {
  * Cumpărarea pornește chiar la apăsare, ca o atingere scurtă să cumpere și ea. Pe telefon e așa implicit;
  * react-native-web așteaptă 50 ms înainte de onPressIn, iar o atingere mai scurtă nu l-ar mai chema deloc.
  */
-const IMMEDIATE_PRESS_IN = (Platform.OS === 'web' ? { delayPressIn: 0 } : {}) as object;
+export const IMMEDIATE_PRESS_IN = (Platform.OS === 'web' ? { delayPressIn: 0 } : {}) as object;
 
 /**
  * Butonul ținut apăsat trebuie să rămână apăsat. În browserul telefonului, după o jumătate de secundă vine
  * meniul contextual, care ar opri apăsarea; un `onLongPress`, chiar gol, îl anulează. Pe telefon nu schimbă nimic.
  */
-const keepPressed = () => {};
+export const keepPressed = () => {};
 
 /** Butonul de cumpărare din card. */
 export function BuyButton({ ready, disabled, label, onPress, onPressIn, onPressOut, children }: BuyButtonProps) {

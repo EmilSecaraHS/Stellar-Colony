@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Owner } from '../data/balance';
-import { LEVELS } from '../data/config';
+import { SEGMENTS_PER_RING } from '../data/balance';
+import { LEVELS, RING_NAMES } from '../data/config';
 import { recommendations } from '../game/advisor';
 import {
   canBuildAntenna,
@@ -15,12 +16,13 @@ import {
   sectorStage,
   type GameState,
 } from '../game/engine';
+import { isGenesisOpen, ringsAt, ringSegments } from '../game/genesis';
 import { chapterCount, chapterOf } from '../game/missions';
 import { Bar, Glow, NewDot, Thumb } from './decor';
 import { artOf } from './art';
 import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
-import { EnergyIcon, InfoIcon, MissionsIcon, SettingsIcon } from './icons';
+import { EnergyIcon, InfoIcon, MissionsIcon, SettingsIcon, StarlightIcon } from './icons';
 import { C, body, display } from './theme';
 import { Txt } from './Txt';
 
@@ -30,7 +32,7 @@ interface HudProps {
   onMissions: () => void;
   onSettings: () => void;
   onSectors: () => void;
-  /** Pasul următor al sectorului: Antena, un meteorit sau portalul. */
+  /** Pasul următor al sectorului: Antena, un meteorit, inelul sau portalul. */
   onObjective: () => void;
   onRecommendation: (owner: Owner) => void;
 }
@@ -38,17 +40,22 @@ interface HudProps {
 /** Culorile barei sectorului, pe etape. */
 const STAGE_BAR: Record<string, readonly [string, string]> = {
   meteorites: ['#d4581a', '#ffb06b'],
+  ring: ['#2f8fb0', C.starlight],
   portal: ['#6d7dff', '#b9f4ff'],
 };
 const GOAL_BAR = ['#e08a12', C.amber2] as const;
 
-/** Ce arată butonul sectorului: drumul spre prag, Antena, meteoriții sau portalul. */
+/** Ce arată butonul sectorului: drumul spre prag, Antena, meteoriții, inelul din Genesis Engine sau portalul. */
 function objective(state: GameState): { action: boolean; ready?: boolean; fill: number; values: ReactNode } {
   const stage = sectorStage(state);
   const strong = (text: string) => <Txt style={[styles.sectorValues, { color: stage === 'portal' ? '#c9c0ff' : C.amber2 }]}>{text}</Txt>;
   if (stage === 'meteorites') {
     const count = meteoriteCount(state);
     return { action: true, fill: state.harvested.length / count, values: <Txt style={styles.sectorValues}>Meteorites: {state.harvested.length}/{count}</Txt> };
+  }
+  if (stage === 'ring') {
+    const built = ringSegments(state);
+    return { action: true, fill: built / SEGMENTS_PER_RING, values: <Txt style={styles.sectorValues}>{RING_NAMES[ringsAt(state.sector) - 1]}: {built}/{SEGMENTS_PER_RING}</Txt> };
   }
   if (stage === 'portal') return { action: true, fill: 1, values: strong('Portal open') };
   if (stage === 'done') return { action: false, fill: 1, values: strong('All sectors complete') };
@@ -103,7 +110,15 @@ export function Hud({ state, onInfo, onMissions, onSettings, onSectors, onObject
               {formatAmount(state.energy)}
             </Txt>
           </View>
-          <Txt style={styles.rate}>+{formatRate(income(state))}/s</Txt>
+          <View style={styles.rateRow}>
+            <Txt style={styles.rate}>+{formatRate(income(state))}/s</Txt>
+            {isGenesisOpen(state) && (
+              <View style={styles.starlight} accessibilityLabel={`${formatAmount(state.starlight)} Starlight`}>
+                <StarlightIcon size={12} color={C.starlight} />
+                <Txt style={styles.starlightText}>{formatAmount(state.starlight)}</Txt>
+              </View>
+            )}
+          </View>
         </View>
         <Pressable
           onPress={onMissions}
@@ -195,6 +210,9 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   amount: { ...display(24.8, 700), lineHeight: 26, flexShrink: 1 },
   rate: { ...display(13.1, 600), lineHeight: 14, paddingLeft: 27, color: C.amber2 },
+  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  starlight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  starlightText: { ...display(13.1, 600), lineHeight: 14, color: C.starlight },
   missions: {
     height: 42,
     flexDirection: 'row',

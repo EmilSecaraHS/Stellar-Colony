@@ -27,6 +27,11 @@ export function WelcomeDialog({ report, onClose }: WelcomeDialogProps) {
             It released {formatAmount(report.sold)} right away: <Txt style={styles.strong}>+{formatAmount(report.earned)} Stellar Energy</Txt>.
           </Txt>
         )}
+        {report.starlight.gte(1) && (
+          <Txt style={styles.p}>
+            Your outposts sent <Txt style={styles.starlight}>+{formatAmount(report.starlight)} Starlight</Txt>.
+          </Txt>
+        )}
         {waiting.gte(1) && <Txt style={[styles.p, styles.small]}>{formatAmount(waiting)} more is waiting in storage.</Txt>}
         {report.lost.gte(1) && (
           <Txt style={[styles.p, styles.small]}>{formatAmount(report.lost)} was lost because storage was full. Storage perks hold more.</Txt>
@@ -53,5 +58,6 @@ const styles = StyleSheet.create({
   title: { ...display(21.6, 700), marginBottom: 12, textAlign: 'center' },
   p: { fontSize: 16, lineHeight: 22.4, marginBottom: 12, textAlign: 'center' },
   strong: { fontWeight: '700', color: C.amber2 },
+  starlight: { fontWeight: '700', color: C.starlight },
   small: { fontSize: 13.6, lineHeight: 19, color: C.textDim },
 });
