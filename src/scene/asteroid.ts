@@ -50,6 +50,9 @@ export function flatAt(point: Vector3): Flat {
   return { u: (n.x / horizontal) * theta * R, v: (n.z / horizontal) * theta * R };
 }
 
+/** Cât de sus e un punct al scenei față de suprafața asteroidului. */
+export const heightAt = (point: Vector3) => point.distanceTo(CENTER) - R;
+
 /** Reperul local într-un punct: verticala (`up`) și direcțiile hărții (`east` = +u, `south` = +v), toate perpendiculare. */
 export interface Frame {
   origin: Vector3;

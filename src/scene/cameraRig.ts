@@ -17,6 +17,18 @@ export interface Pose {
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
+/**
+ * Obiectivul camerei: sub o anumită distanță, camera ar intra în clădiri. Atunci rămâne la `clearance` deasupra
+ * solului și își îngustează unghiul de vedere, ca un teleobiectiv: punctul privit se vede la fel de mare ca de la
+ * `pose.distance`. Întoarce distanța la care stă de fapt camera și unghiul ei vertical, în grade.
+ */
+export function lens(pose: Pose, fovDeg: number, clearance: number): { distance: number; fov: number } {
+  const distance = Math.max(pose.distance, clearance / Math.sin(radians(pose.elevation)));
+  if (distance === pose.distance) return { distance, fov: fovDeg };
+  const t = (Math.tan(radians(fovDeg) / 2) * pose.distance) / distance;
+  return { distance, fov: (Math.atan(t) * 360) / Math.PI };
+}
+
 /** Direcția spre care privește camera, pe orizontală, ca direcție pe hartă. La 0°, spre partea de sus a hărții. */
 export function forwardFlat(azimuth: number): Flat {
   const a = radians(azimuth);

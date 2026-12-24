@@ -6,7 +6,7 @@
 // (jobs.ts) care se fac pe bucăți, câteva milisecunde pe cadru. Până sunt gata, scena folosește variante mici,
 // calculate pe loc (`groundPreview`, `plotPreview`).
 import { Platform } from 'react-native';
-import { RepeatWrapping, type Texture } from 'three';
+import { MirroredRepeatWrapping, RepeatWrapping, type Texture } from 'three';
 import { COLONY, makeDecor, WORLD } from '../ui/mapLayout';
 import { MAP_ORIGIN } from './asteroid';
 import { finish, type Job } from './jobs';
@@ -121,12 +121,18 @@ function* smoothGroundJob(sector: number, size: number, small: number): Job<{ sm
 
 /** Solul la rezoluție mică, fără granulație și cratere: se vede cât se calculează solul întreg. */
 export function groundPreview(sector: number): Texture {
-  return finish(smoothGroundJob(sector, GROUND_TEXTURE_SIZE, 96)).smooth.toTexture();
+  return mirrored(finish(smoothGroundJob(sector, GROUND_TEXTURE_SIZE, 96)).smooth.toTexture());
+}
+
+/** Dincolo de margine, solul continuă în oglindă: camera se poate depărta până se vede tot asteroidul. */
+function mirrored(map: Texture): Texture {
+  map.wrapS = map.wrapT = MirroredRepeatWrapping;
+  return map;
 }
 
 /**
  * Solul asteroidului: rocă rece, praf, cratere mici cu marginea luminată de soare și pietriș.
- * Acoperă harta plană în jurul coloniei; mai departe, marginea texturii se repetă (aceeași rocă).
+ * Acoperă harta plană în jurul coloniei; mai departe se repetă în oglindă (aceeași rocă).
  * Se desenează direct în octeții texturii (solul e opac).
  */
 export function* groundJob(sector: number, size = GROUND_TEXTURE_SIZE): Job<Texture> {
@@ -224,7 +230,7 @@ export function* groundJob(sector: number, size = GROUND_TEXTURE_SIZE): Job<Text
     raster.fillCircle(rand() * size, rand() * size, r * (size / 2048), gravel);
     if (i % 1500 === 1499) yield;
   }
-  return makeTexture(bytes, size, size);
+  return mirrored(makeTexture(bytes, size, size));
 }
 
 /** Solul întreg, dintr-o dată. */

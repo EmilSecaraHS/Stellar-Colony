@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { flatAt, frameAt, MAP_ORIGIN, R, raySphere, surfacePoint, toFlat, toMap } from './asteroid';
-import { forwardFlat, leadDistance, mixPose, poseCamera, type Pose } from './cameraRig';
+import { flatAt, frameAt, heightAt, MAP_ORIGIN, R, raySphere, surfacePoint, toFlat, toMap } from './asteroid';
+import { forwardFlat, leadDistance, lens, mixPose, poseCamera, type Pose } from './cameraRig';
 
 describe('asteroidul', () => {
   it('mijlocul coloniei e polul de sus, în originea scenei', () => {
@@ -42,6 +42,11 @@ describe('asteroidul', () => {
     expect(center.south.z).toBeCloseTo(1);
   });
 
+  it('înălțimea se măsoară de la suprafață, oriunde pe asteroid', () => {
+    expect(heightAt(surfacePoint(0, 0, 1.5))).toBeCloseTo(1.5);
+    expect(heightAt(surfacePoint(7, -4, 0.8))).toBeCloseTo(0.8);
+  });
+
   it('o rază de sus nimerește solul, una spre cer îl ratează', () => {
     const t = raySphere(new Vector3(0, 10, 0), new Vector3(0, -1, 0));
     expect(t).toBeCloseTo(10);
@@ -67,6 +72,16 @@ describe('camera', () => {
   it('ținta ajunge sub mijloc când punctul privit se mută înaintea ei', () => {
     expect(leadDistance(pose, 40, 0.4)).toBeGreaterThan(0);
     expect(leadDistance({ ...pose, distance: 24 }, 40, 0.4)).toBeCloseTo(2 * leadDistance(pose, 40, 0.4));
+  });
+
+  it('de aproape rămâne deasupra clădirilor, iar obiectivul mărește mai departe', () => {
+    expect(lens(pose, 40, 2.4)).toEqual({ distance: 12, fov: 40 });
+    for (const elevation of [14, 35, 75]) {
+      const near = lens({ ...pose, distance: 2.2, elevation }, 40, 2.4);
+      expect(near.distance * Math.sin((elevation * Math.PI) / 180)).toBeGreaterThanOrEqual(2.4 - 1e-9);
+      // Jumătatea de ecran acoperă la fel de mult ca de la 2,2 unități.
+      expect(near.distance * Math.tan((near.fov * Math.PI) / 360)).toBeCloseTo(2.2 * Math.tan((20 * Math.PI) / 180));
+    }
   });
 
   it('rotirea trece pe drumul cel mai scurt', () => {

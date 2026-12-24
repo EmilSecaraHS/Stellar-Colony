@@ -30,11 +30,14 @@ import {
   CAMERA_FOV_DEG,
   CAMERA_TILT_DEG,
   CAMERA_YAW_DEG,
+  FOCUS_DISTANCE_MAX,
+  FOCUS_DISTANCE_MIN,
   FREE_DISTANCE_MAX,
   FREE_DISTANCE_MIN,
   FREE_TILT_MAX,
   FREE_TILT_MIN,
   LABEL_NAMES_UNTIL,
+  LABELS_UNTIL,
 } from '../data/config';
 import {
   ANTENNA,
@@ -57,8 +60,8 @@ import { LIGHT } from '../ui/factories';
 import { ANTENNA_TILE, meteoriteSpots, PORTAL, TILES, WORLD, type Point, type Rect } from '../ui/mapLayout';
 import type { Box } from '../ui/placement';
 import { meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from '../ui/targets';
-import { flatAt, frameAt, raySphere, surfacePoint, toFlat, type Flat } from './asteroid';
-import { clamp, forwardFlat, leadDistance, mixPose, poseCamera, type FlatBounds, type Pose } from './cameraRig';
+import { flatAt, frameAt, heightAt, raySphere, surfacePoint, toFlat, type Flat } from './asteroid';
+import { clamp, forwardFlat, leadDistance, lens, mixPose, poseCamera, type FlatBounds, type Pose } from './cameraRig';
 import { beamBetween, blobShadow, Flows, MeteoriteField, Portal, pulse, type FlowChips } from './effects';
 import { Crew } from './crew';
 import { detachWebGL2Prototype } from './glCompat';
@@ -111,10 +114,19 @@ export interface TouchPoint {
   y: number;
 }
 
+/** Un punct apucat de pe hartă; `height` e cât de sus e față de sol (pe o clădire). */
+type Grab = Flat & { height: number };
+
 /** Cât de sus stă camera, cel puțin, deasupra solului privit: peste cea mai înaltă clădire (2,1). */
 const CAMERA_CLEARANCE = 2.4;
 /** Sub atâtea puncte, o atingere nu e tragere. */
 const DRAG_THRESHOLD = 8;
+/** Ceața spațiului. De departe se subțiază, ca asteroidul să rămână clar oricât se depărtează camera. */
+const FOG_DENSITY = 0.011;
+const FOG_FULL_UNTIL = 26;
+/** Înălțimea vârtejului din portal și distanța la care se oprește camera când intră în el. */
+const PORTAL_HEIGHT = 1.25;
+const PORTAL_DIVE = 4;
 const FOCUS_MS = 300;
 const VIEW_MS = 450;
 const ROTATE_MS = 380;
@@ -226,7 +238,7 @@ export class ColonyScene {
   /** Solurile întregi gata calculate, pe sector (cel de acum și, spre final, următorul). */
   private readonly grounds = new Map<number, Texture>();
   private antennaBeam: Mesh | null = null;
-  private readonly fog = new FogExp2('#07080f', 0.011);
+  private readonly fog = new FogExp2('#07080f', FOG_DENSITY);
   private readonly ambient = new HemisphereLight();
   private readonly sun = new DirectionalLight();
   private readonly sky: Sky;
@@ -251,7 +263,7 @@ export class ColonyScene {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private gesture: {
     kind: 'pan' | 'pinch' | 'spin';
-    grab: Flat | null;
+    grab: Grab | null;
     startX: number;
     startY: number;
     spread: number;
@@ -508,6 +520,7 @@ export class ColonyScene {
       const stars = view.unit === ANTENNA ? 0 : starsAt(state.levels[view.unit]);
       view.model.root.scale.setScalar(1 + stars * 0.04);
     }
+    if (before?.segments !== state.segments || before.sector !== state.sector) this.sky.setGenesis(state, before ? time : null);
     // Agenții: cine e angajat, cine lucrează și cine tocmai a cumpărat un nivel.
     this.crew.set(state.agents);
     if (before) for (const owner of OWNERS) if (state.agents[owner] && state.levels[owner] > before.levels[owner]) this.crew.hop(owner);
@@ -609,6 +622,7 @@ export class ColonyScene {
     this.sky.update(time);
     this.pebbles.visible = this.pose.distance < 20;
     this.flows.update(now, this.camera, this.width, this.height, frameAt(this.pose.u, this.pose.v).up);
+    if (this.pose.distance > LABELS_UNTIL) for (let i = 2; i < this.flows.positions.length; i += 3) this.flows.positions[i] = 0;
     this.syncBuffer();
     this.renderer.render(this.scene, this.camera);
     this.gl.endFrameEXP();
@@ -642,7 +656,7 @@ export class ColonyScene {
       this.labelData[at] = x;
       this.labelData[at + 1] = y;
       this.labelData[at + 2] = 0;
-      if (visible) shown.push({ view, x, y, depth: this.selected === view.unit ? -Infinity : point.z });
+      if (visible && this.pose.distance <= LABELS_UNTIL) shown.push({ view, x, y, depth: this.selected === view.unit ? -Infinity : point.z });
     }
     shown.sort((a, b) => a.depth - b.depth);
     const placed: { l: number; t: number; r: number; b: number }[] = [];
@@ -698,40 +712,31 @@ export class ColonyScene {
     return clamp(current, FREE_TILT_MIN, FREE_TILT_MAX);
   }
 
-  /**
-   * Limitele camerei: punctul privit rămâne deasupra hărții, distanța între limitele modului, iar camera
-   * stă mereu mai sus decât cea mai înaltă clădire, ca să nu intre în ea sau în sol.
-   */
+  /** Limitele camerei: punctul privit rămâne deasupra hărții, iar distanța și înclinarea între limitele modului. */
   private clampPose(pose: Pose): Pose {
     const { minDistance, maxDistance } = this.limits();
-    const radians = (degrees: number) => (degrees * Math.PI) / 180;
-    if (this.settings.mode === 'free') {
-      const distance = clamp(pose.distance, minDistance, maxDistance);
-      const lowest = Math.max(FREE_TILT_MIN, (Math.asin(Math.min(CAMERA_CLEARANCE / distance, 1)) * 180) / Math.PI);
-      return {
-        u: clamp(pose.u, BOUNDS.minU, BOUNDS.maxU),
-        v: clamp(pose.v, BOUNDS.minV, BOUNDS.maxV),
-        distance,
-        elevation: clamp(pose.elevation, lowest, FREE_TILT_MAX),
-        azimuth: pose.azimuth,
-      };
-    }
-    const closest = Math.max(minDistance, CAMERA_CLEARANCE / Math.sin(radians(pose.elevation)));
     return {
       u: clamp(pose.u, BOUNDS.minU, BOUNDS.maxU),
       v: clamp(pose.v, BOUNDS.minV, BOUNDS.maxV),
-      distance: clamp(pose.distance, closest, maxDistance),
-      elevation: pose.elevation,
+      distance: clamp(pose.distance, minDistance, maxDistance),
+      elevation: this.settings.mode === 'free' ? clamp(pose.elevation, FREE_TILT_MIN, FREE_TILT_MAX) : pose.elevation,
       azimuth: pose.azimuth,
     };
   }
 
+  /** Așază camera. Stă mereu mai sus decât cea mai înaltă clădire; de aproape, obiectivul face restul zoom-ului. */
   private applyPose() {
-    const { position, target, up } = poseCamera(this.pose);
+    const { distance, fov } = lens(this.pose, CAMERA_FOV_DEG, CAMERA_CLEARANCE);
+    const { position, target, up } = poseCamera({ ...this.pose, distance });
     this.camera.position.copy(position);
     this.camera.up.copy(up);
     this.camera.lookAt(target);
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     this.camera.updateMatrixWorld();
+    this.fog.density = FOG_DENSITY * Math.min(1, FOG_FULL_UNTIL / distance);
   }
 
   private finishTween() {
@@ -801,17 +806,22 @@ export class ColonyScene {
     const point = this.pointOf(target);
     if (!point) return null;
     const { u, v } = toFlat(point);
-    const lead = leadDistance(this.pose, CAMERA_FOV_DEG, 0.4);
-    const f = forwardFlat(this.pose.azimuth);
-    await this.animateTo({ ...this.pose, u: u + f.u * lead, v: v + f.v * lead }, FOCUS_MS);
+    const pose = { ...this.pose, distance: clamp(this.pose.distance, FOCUS_DISTANCE_MIN, FOCUS_DISTANCE_MAX) };
+    const { distance, fov } = lens(pose, CAMERA_FOV_DEG, CAMERA_CLEARANCE);
+    const lead = leadDistance({ ...pose, distance }, fov, 0.4);
+    const f = forwardFlat(pose.azimuth);
+    await this.animateTo({ ...pose, u: u + f.u * lead, v: v + f.v * lead }, FOCUS_MS);
     this.applyPose();
     return this.screenRect(target);
   }
 
-  /** Camera intră în portal (prima jumătate a trecerii în sectorul următor). */
+  /** Camera intră în vârtejul portalului (prima jumătate a trecerii în sectorul următor). */
   async enterPortal(): Promise<void> {
     const { u, v } = toFlat(PORTAL);
-    await this.animateTo({ ...this.pose, u, v, distance: this.limits().minDistance }, 480);
+    // Vârtejul e deasupra solului, deci privirea trece prin el și ajunge pe sol puțin mai departe.
+    const ahead = PORTAL_HEIGHT / Math.tan((this.pose.elevation * Math.PI) / 180);
+    const f = forwardFlat(this.pose.azimuth);
+    await this.animateTo({ ...this.pose, u: u + f.u * ahead, v: v + f.v * ahead, distance: PORTAL_DIVE }, 480);
   }
 
   // ---------- atingerile ----------
@@ -820,12 +830,21 @@ export class ColonyScene {
     return new Vector2((x / this.width) * 2 - 1, -((y / this.height) * 2 - 1));
   }
 
-  /** Punctul de sol de sub un punct al ecranului, pe harta plană; null dacă acolo e cer. */
-  private groundAt(x: number, y: number): Flat | null {
+  /** Punctul de sub un punct al ecranului, pe harta plană, la `height` deasupra solului; null dacă acolo e cer. */
+  private groundAt(x: number, y: number, height = 0): Flat | null {
     this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
     const { origin, direction } = this.raycaster.ray;
-    const t = raySphere(origin, direction);
+    const t = raySphere(origin, direction, height);
     return t === null ? null : flatAt(origin.clone().addScaledVector(direction, t));
+  }
+
+  /** Ce apucă un deget sau cursorul: un punct de pe o clădire (cu înălțimea lui) sau solul; null pe cer. */
+  private grabAt(x: number, y: number): Grab | null {
+    this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
+    const hit = this.raycaster.intersectObjects([...this.units.values()].map((view) => view.proxy), false)[0];
+    const height = hit ? Math.max(heightAt(hit.point), 0) : 0;
+    const at = this.groundAt(x, y, height);
+    return at && { ...at, height };
   }
 
   /** Eticheta de sub un punct al ecranului, dacă se vede (și etichetele se pot atinge, ca și clădirile). */
@@ -891,10 +910,10 @@ export class ColonyScene {
     return { left, top, width: right - left, height: bottom - top };
   }
 
-  /** Mută camera astfel încât punctul de sol `grab` să ajungă sub degetul de la (x, y). */
-  private keepUnder(grab: Flat, x: number, y: number) {
+  /** Mută camera astfel încât punctul apucat să ajungă sub degetul de la (x, y). */
+  private keepUnder(grab: Grab, x: number, y: number) {
     for (let i = 0; i < 3; i++) {
-      const now = this.groundAt(x, y);
+      const now = this.groundAt(x, y, grab.height);
       if (!now) return;
       this.pose = this.clampPose({ ...this.pose, u: this.pose.u + grab.u - now.u, v: this.pose.v + grab.v - now.v });
       this.applyPose();
@@ -909,7 +928,7 @@ export class ColonyScene {
     }
     const [a, b] = points;
     const middle = b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
-    const grab = this.groundAt(middle.x, middle.y);
+    const grab = this.grabAt(middle.x, middle.y);
     // Un deget pus pe cer (dincolo de orizont) nu are sol de apucat: învârte asteroidul.
     this.gesture = {
       kind: b ? 'pinch' : grab ? 'pan' : 'spin',
@@ -980,6 +999,16 @@ export class ColonyScene {
         if (gesture.grab) this.keepUnder(gesture.grab, middle.x, middle.y);
       }
     }
+    this.events.onMove();
+  }
+
+  /** Zoom cu rotița mouse-ului (pe web): `factor` peste 1 depărtează camera. Punctul de sub cursor rămâne pe loc. */
+  zoomAt(factor: number, x: number, y: number) {
+    this.stopTween();
+    const grab = this.grabAt(x, y);
+    this.pose = this.clampPose({ ...this.pose, distance: this.pose.distance * factor });
+    this.applyPose();
+    if (grab) this.keepUnder(grab, x, y);
     this.events.onMove();
   }
 
