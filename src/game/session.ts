@@ -23,6 +23,8 @@ export interface AwayReport {
   earned: Decimal;
   /** Starlight trimis de avanposturi în acest timp. */
   starlight: Decimal;
+  /** Seva strânsă de agenți, pe planetele vii. */
+  sap: Decimal;
 }
 
 export type LoadStatus =
@@ -84,7 +86,7 @@ export async function loadSession(storage: KeyValueStorage, now: () => number = 
     const gathering = away(state, seconds);
     const sale = sellGathered(gathering.state, gathering.gathered, seconds);
     state = sale.state;
-    pendingAway = { seconds, gathered: gathering.gathered, lost: gathering.lost, sold: sale.sold, earned: sale.earned, starlight: gathering.starlight };
+    pendingAway = { seconds, gathered: gathering.gathered, lost: gathering.lost, sold: sale.sold, earned: sale.earned, starlight: gathering.starlight, sap: gathering.sap };
   }
 
   /** Simulează timpul scurs de la ultima actualizare. Un ceas dat înapoi nu aduce și nu ia nimic. */

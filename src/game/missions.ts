@@ -1,6 +1,6 @@
 // Progresul misiunilor și al upgrade-urilor din capitole. Totul se calculează din starea jocului,
 // deci nu se salvează nimic în plus: o misiune făcută rămâne făcută, fiindcă nivelurile și totalurile doar cresc.
-import { MULTIPLIERS, REVENUES, SEGMENTS_PER_RING, SPEEDS, STORAGES } from '../data/balance';
+import { MULTIPLIERS, REVENUES, SEGMENTS_PER_RING, SHOOTS_PER_PART, SPEEDS, STORAGES } from '../data/balance';
 import { CHAPTERS, LEVELS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import {
   antennaCost,
@@ -17,6 +17,7 @@ import {
 } from './engine';
 import { ringsAt, ringSegments } from './genesis';
 import { Decimal } from './numbers';
+import { partsAt, partShoots } from './worldTree';
 
 /** Starea unei misiuni sau a unui upgrade: blocat, în curs sau finalizat. */
 export type Status = 'locked' | 'active' | 'done';
@@ -53,6 +54,9 @@ export const chapterSector = (chapter: Chapter) => chapter.sectors[0];
 /** Câți meteoriți are de cules sectorul unui capitol. */
 export const chapterMeteorites = (chapter: Chapter) => LEVELS[Math.min(chapterSector(chapter), LEVELS.length - 1)].meteorites.count;
 
+/** Nivelul celui mai antrenat agent. */
+export const topTraining = (s: GameState) => Math.max(1, ...Object.values(s.training));
+
 export function missionProgress(s: GameState, mission: Mission, chapter: Chapter): Progress {
   const sector = chapterSector(chapter);
   switch (mission.kind) {
@@ -82,6 +86,13 @@ export function missionProgress(s: GameState, mission: Mission, chapter: Chapter
     case 'outpost': {
       // Orice avanpost ajuns la nivelul cerut: cel mai înalt spune cât mai e.
       const top = Math.max(1, ...s.outposts);
+      return top >= mission.level ? DONE : s.sector >= sector ? active(top / mission.level) : LOCKED;
+    }
+    case 'part':
+      if (s.shoots >= partsAt(sector) * SHOOTS_PER_PART) return DONE;
+      return s.sector === sector ? active(partShoots(s) / SHOOTS_PER_PART) : LOCKED;
+    case 'train': {
+      const top = topTraining(s);
       return top >= mission.level ? DONE : s.sector >= sector ? active(top / mission.level) : LOCKED;
     }
   }

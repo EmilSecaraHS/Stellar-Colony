@@ -119,7 +119,7 @@ export interface Level {
  * Nivelurile, în ordine. Un sector: fabricile, apoi Antena, apoi meteoriții, apoi portalul.
  * Prin portal, colonia trece în sectorul următor: clădirile rămân cum sunt și primesc ×2
  * (SECTOR_BOOST din balance.ts), iar Antena și meteoriții o iau de la capăt.
- * Sectorul 1 are 10 meteoriți; fiecare sector următor are cu 2 mai mulți.
+ * Sectorul 1 are 10 meteoriți; fiecare sector următor are cu 2 mai mulți. Sezonul Living Worlds o ia de la 20.
  */
 export const LEVELS: readonly Level[] = [
   { name: 'Abandoned Asteroid', checkpoint: 1e23, antennaCost: 3e21, meteorites: { count: 10, firstCost: 5e21, growth: 1.35 } },
@@ -133,12 +133,21 @@ export const LEVELS: readonly Level[] = [
   { name: 'Prism Heaven', checkpoint: 1e38, antennaCost: 5.5e36, meteorites: { count: 26, firstCost: 1.1e36, growth: 1.2 } },
   { name: 'The First Light', checkpoint: 1.2e39, antennaCost: 4.5e37, meteorites: { count: 28, firstCost: 9e36, growth: 1.2 } },
   { name: 'Violet Abyss', checkpoint: 1.4e40, antennaCost: 3e38, meteorites: { count: 30, firstCost: 6e37, growth: 1.2 } },
+  { name: 'Jungle Moon', checkpoint: 6.8e41, antennaCost: 3.5e40, meteorites: { count: 20, firstCost: 1.15e40, growth: 1.2 } },
+  { name: 'Coral Deep', checkpoint: 5e42, antennaCost: 3.6e41, meteorites: { count: 22, firstCost: 1.2e41, growth: 1.2 } },
+  { name: 'Mushroom Hollow', checkpoint: 5e43, antennaCost: 2.7e42, meteorites: { count: 24, firstCost: 9e41, growth: 1.2 } },
+  { name: 'Firefly Marsh', checkpoint: 5e44, antennaCost: 2e43, meteorites: { count: 26, firstCost: 6.6e42, growth: 1.2 } },
+  { name: 'Pollen Storm', checkpoint: 5e45, antennaCost: 1.5e44, meteorites: { count: 28, firstCost: 5e43, growth: 1.2 } },
+  { name: 'Butterfly Vale', checkpoint: 5e46, antennaCost: 8.1e44, meteorites: { count: 30, firstCost: 2.7e44, growth: 1.2 } },
+  { name: 'The Great Tree', checkpoint: 5e47, antennaCost: 3.6e45, meteorites: { count: 32, firstCost: 1.2e45, growth: 1.2 } },
 ];
 
 export interface Season {
   title: string;
   /** Sezonul construiește Genesis Engine: fiecare sector al lui are un inel de terminat (vezi src/game/genesis.ts). */
   genesis?: true;
+  /** Sezonul crește Copacul-lume: fiecare sector al lui are o parte a copacului (vezi src/game/worldTree.ts). */
+  tree?: true;
   /** Sectoarele sezonului, de la 0. */
   sectors: readonly number[];
 }
@@ -146,16 +155,21 @@ export interface Season {
 /**
  * Sezoanele: grupuri de sectoare cu o poveste comună. Sezonul 1 urcă de pe asteroidul părăsit până la marginea
  * galaxiei. Dincolo de ea e locul unde se nasc stelele: acolo toate lumile terminate lucrează împreună la Genesis
- * Engine, iar în Violet Abyss, în fața găurii negre, colonia aprinde o stea nouă. Un sezon nou se adaugă aici, cu
- * sectoarele lui în LEVELS.
+ * Engine, iar în Violet Abyss, în fața găurii negre, colonia aprinde o stea nouă. La lumina ei se trezesc planetele
+ * vii din sezonul 3, unde fabricile sunt crescute, nu construite, iar agenții îngrijesc Copacul-lume. Un sezon nou se
+ * adaugă aici, cu sectoarele lui în LEVELS.
  */
 export const SEASONS: readonly Season[] = [
   { title: 'The Way Out', sectors: [0, 1, 2, 3, 4] },
   { title: 'Heart of Creation', sectors: [5, 6, 7, 8, 9, 10], genesis: true },
+  { title: 'Living Worlds', sectors: [11, 12, 13, 14, 15, 16, 17], tree: true },
 ];
 
 /** Inelele Genesis Engine, câte unul pentru fiecare sector al sezonului. */
 export const RING_NAMES: readonly string[] = ['Cradle Ring', 'Hour Ring', 'Choir Ring', 'Prism Ring', 'Dawn Ring', 'Abyss Ring'];
+
+/** Părțile Copacului-lume, câte una pentru fiecare sector al sezonului, de la rădăcini la coroană. */
+export const TREE_PARTS: readonly string[] = ['Roots', 'Trunk', 'Boughs', 'Leaves', 'Buds', 'Blossoms', 'Crown'];
 
 // ---------- capitolele: misiunile și upgrade-urile ----------
 
@@ -176,7 +190,11 @@ export type Mission =
   /** Termină inelul din Genesis Engine al sectorului capitolului. */
   | { kind: 'ring' }
   /** Duce un avanpost, oricare, la un nivel. */
-  | { kind: 'outpost'; level: number };
+  | { kind: 'outpost'; level: number }
+  /** Crește partea din Copacul-lume a sectorului capitolului. */
+  | { kind: 'part' }
+  /** Antrenează un agent, oricare, până la un nivel. */
+  | { kind: 'train'; level: number };
 
 /** Un upgrade din panoul Perks, cu treapta lui (de la 1): de exemplu a doua treaptă de producție a nucleului. */
 export type ChapterUpgrade =
@@ -201,6 +219,8 @@ const ANTENNA_MISSION: Mission = { kind: 'antenna' };
 const METEORITES_MISSION: Mission = { kind: 'meteorites' };
 const RING_MISSION: Mission = { kind: 'ring' };
 const outpost = (target: number): Mission => ({ kind: 'outpost', level: target });
+const PART_MISSION: Mission = { kind: 'part' };
+const train = (target: number): Mission => ({ kind: 'train', level: target });
 const output = (owner: Owner, tier: number): ChapterUpgrade => ({ kind: 'multiplier', owner, tier });
 const speed = (owner: FactoryId, tier: number): ChapterUpgrade => ({ kind: 'speed', owner, tier });
 
@@ -298,6 +318,22 @@ export const CHAPTERS: readonly Chapter[] = [
     missions: [outpost(40), perSecond(9e37), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
     upgrades: [],
   },
+  ...[
+    { title: 'Grown, Not Built', level: 5, income: 1.2e39 },
+    { title: 'Under Two Tides', level: 10, income: 1.2e40 },
+    { title: 'The Quiet Underground', level: 15, income: 1.1e41 },
+    { title: 'Lights in the Reeds', level: 20, income: 1e42 },
+    { title: 'A Storm of Gold', level: 25, income: 1e43 },
+    { title: 'A Thousand Wings', level: 30, income: 9e43 },
+    { title: 'The Tree That Holds the Sky', level: 40, income: 8e44 },
+  ].map(
+    ({ title, level: target, income }, i): Chapter => ({
+      title,
+      sectors: [11 + i],
+      missions: [train(target), perSecond(income), ANTENNA_MISSION, METEORITES_MISSION, PART_MISSION],
+      upgrades: [],
+    }),
+  ),
 ];
 
 // ---------- numele fabricilor ----------
@@ -518,7 +554,100 @@ export const SECTOR_FACTORIES: readonly NameSet['factories'][] = [
     { name: 'Eclipse Crown', lore: "The Eclipse Crown hangs a dark moon before the Hourglass's glow and wears the light around it." },
     { name: 'Void Gate', lore: "The Void Gate opens in the Eclipse's shadow, at the edge of the black hole, where the maps end." },
   ],
+  // 12 · Jungle Moon: liane, frunze uriașe și plante care mușcă
+  [
+    { name: 'Vine Digger', lore: "The Vine Digger's roots grip the moon's soft soil and pull its sleeping energy up, bucket by bucket." },
+    { name: 'Sunleaf Kiln', lore: "The Sunleaf Kiln spreads its giant leaves and dries the Digger's soil in borrowed sunlight." },
+    { name: 'Pitcher Distillery', lore: "The Pitcher Distillery fills its cups with the Kiln's warm mist, and lets it turn sweet." },
+    { name: 'Snapjaw Reactor', lore: 'The Snapjaw Reactor bites down on every spark that comes too close to the sweet cups.' },
+    { name: 'Canopy Tower', lore: "The Canopy Tower carries the Snapjaw's heat up through three floors of leaves, to the first light of the day." },
+    { name: 'Orchid Archive', lore: 'The Orchid Archive keeps one memory in each flower, and opens only the one you ask for.' },
+    { name: 'Jungle Heart', lore: 'The Jungle Heart is a seed that never stopped beating. The whole forest keeps its rhythm.' },
+    { name: 'Liana Gate', lore: 'The Liana Gate was braided by the forest itself. Pull the green curtain aside and step through.' },
+  ],
+  // 13 · Coral Deep: recif, perle și lumini din adânc
+  [
+    { name: 'Clam Quarry', lore: 'The Clam Quarry opens at high tide, and closes only when its basket is full of glittering sand.' },
+    { name: 'Coral Kiln', lore: "The Coral Kiln bakes the Clam's sand into branches, each one a little redder than the last." },
+    { name: 'Tide Pump', lore: 'The Tide Pump breathes in with one moon and out with the other, and never misses a wave.' },
+    { name: 'Eel Reactor', lore: "The Eel Reactor is home to two electric eels. They race the Pump's water in circles, just for fun." },
+    { name: 'Kelp Tower', lore: 'The Kelp Tower bends with every current, so no storm has ever broken it.' },
+    { name: 'Nautilus Vault', lore: 'The Nautilus Vault stores each day of the reef in a new room, and moves into it at night.' },
+    { name: 'Pearl Moon', lore: 'The Pearl Moon grew around a single grain of starlight. The tides have followed it ever since.' },
+    { name: 'Whirlpool Gate', lore: 'The Whirlpool Gate spins at the bottom of the sea. What it swallows comes out dry, somewhere else.' },
+  ],
+  // 14 · Mushroom Hollow: pălării portocalii, spori și lumini sub pământ
+  [
+    { name: 'Truffle Digger', lore: 'The Truffle Digger follows its nose, and has never once come back with an empty barrow.' },
+    { name: 'Puffball Kiln', lore: "The Puffball Kiln swells with the Digger's heat, then lets it all out in one golden puff." },
+    { name: 'Dewcap Still', lore: 'The Dewcap Still collects what drips from its own hat, drop by patient drop.' },
+    { name: 'Spore Reactor', lore: "The Spore Reactor shakes its hat, and every spore lights up on the Still's dew." },
+    { name: 'Toadstool Tower', lore: 'The Toadstool Tower grew a new hat for every year it has spent in the dark.' },
+    { name: 'Mycelium Matrix', lore: 'The Mycelium Matrix connects everything under the hollow. It knows what the roots are saying.' },
+    { name: 'Glowcap Heart', lore: "The Glowcap Heart is the hollow's lantern. When it dims, the whole forest holds its breath." },
+    { name: 'Fairy Ring Gate', lore: 'The Fairy Ring Gate opens for anyone who steps between its mushrooms without asking why.' },
+  ],
+  // 15 · Firefly Marsh: broaște, nuferi și licurici, noaptea
+  [
+    { name: 'Frog Dredger', lore: "The Frog Dredger's tongue reaches the bottom of the marsh, and comes back with glowing mud." },
+    { name: 'Reed Furnace', lore: "The Reed Furnace burns the Frog's mud slowly, in seven cattails that whistle as they glow." },
+    { name: 'Lily Refinery', lore: "The Lily Refinery floats on the Furnace's warm water and folds each drop into a petal." },
+    { name: 'Firefly Reactor', lore: 'The Firefly Reactor is only a jar with its lid open. The fireflies stay because they like it.' },
+    { name: 'Willow Tower', lore: 'The Willow Tower lets its lights hang down to the water, so nobody gets lost in the dark.' },
+    { name: 'Dragonfly Loom', lore: 'The Dragonfly Loom weaves the paths of the night into a map that never stops moving.' },
+    { name: 'Marsh Moon', lore: 'The Marsh Moon fell into the water long ago. The herons agreed not to tell the sky.' },
+    { name: 'Mist Gate', lore: 'The Mist Gate has no doors, only fog between two old trees. The fireflies show the way.' },
+  ],
+  // 16 · Pollen Storm: albine, miere și flori-soare
+  [
+    { name: 'Bee Quarry', lore: "The Bee Quarry's workers cut gold dust out of the wind and carry it home on their knees." },
+    { name: 'Honey Press', lore: "The Honey Press turns the bees' dust into the first slow, shining drops." },
+    { name: 'Honey Fountain', lore: 'The Honey Fountain pours the same honey from cup to cup until it starts to glow.' },
+    { name: 'Hive Reactor', lore: 'The Hive Reactor hums on one note. If it ever changes the tune, run.' },
+    { name: 'Sunflower Tower', lore: 'The Sunflower Tower turns its head after the light, and finds it even inside the storm.' },
+    { name: 'Honeycomb Matrix', lore: 'The Honeycomb Matrix fits every thought of the hive into six neat sides.' },
+    { name: "Queen's Star", lore: "The Queen's Star wears a crown of stingers and makes the whole storm bow." },
+    { name: 'Dandelion Gate', lore: 'The Dandelion Gate scatters whoever walks through it, and puts them together where the wind stops.' },
+  ],
+  // 17 · Butterfly Vale: omizi, mătase și aripi
+  [
+    { name: 'Caterpillar Drill', lore: 'The Caterpillar Drill eats its way through the hill, and is always hungry for the next one.' },
+    { name: 'Silk Furnace', lore: "The Silk Furnace spins the Caterpillar's crumbs into one thread, too bright to look at." },
+    { name: 'Dewdrop Refinery', lore: 'The Dewdrop Refinery hangs a whole morning on its web, and rings when the wind passes.' },
+    { name: 'Cocoon Reactor', lore: 'The Cocoon Reactor will not tell you what is inside. It only says: soon.' },
+    { name: 'Butterfly Mill', lore: 'The Butterfly Mill has wings instead of sails, and works best when the vale is dreaming.' },
+    { name: 'Chrysalis Vault', lore: 'The Chrysalis Vault keeps nine secrets, and lets one of them fly away each spring.' },
+    { name: 'Monarch Star', lore: "The Monarch Star beats its wings once, and all the vale's weather changes." },
+    { name: 'Wing Gate', lore: 'The Wing Gate opens like a butterfly waking up. Be quick: it never stays open for long.' },
+  ],
+  // 18 · The Great Tree: scoarță, chihlimbar și frunze de aur
+  [
+    { name: 'Root Well', lore: 'The Root Well drinks from under every world at once, and it is never thirsty.' },
+    { name: 'Amber Forge', lore: "The Amber Forge hardens the Well's sap into gold you can see the past through." },
+    { name: 'Sap Fountain', lore: 'The Sap Fountain runs all year. The tree says it is happy to share.' },
+    { name: 'Acorn Reactor', lore: 'The Acorn Reactor holds a whole forest under its cap, still waiting for its turn.' },
+    { name: 'Owl Tower', lore: 'The Owl Tower has watched every colony arrive. It says yours is the first to plant something.' },
+    { name: 'Ring Archive', lore: "The Ring Archive reads the tree's rings aloud. One of them, near the edge, is about you." },
+    { name: 'Golden Fruit', lore: 'The Golden Fruit ripens once in the life of a galaxy. Your agents reached it on tiptoe.' },
+    { name: 'Spring Gate', lore: 'The Spring Gate stands where the last branch ends. On the other side, everything is about to bloom.' },
+  ],
 ];
+
+/** Talentul unui agent pe planetele vii: mai multă sevă, mai multă energie sau flori de aur mai bogate. */
+export type Talent = 'speed' | 'output' | 'luck';
+
+/** Talentele cu care pornesc agenții, până alege jucătorul: o echipă amestecată merge cel mai bine. */
+export const DEFAULT_TALENTS: Record<Owner, Talent> = {
+  f1: 'speed',
+  f2: 'output',
+  f3: 'luck',
+  f4: 'speed',
+  f5: 'output',
+  f6: 'luck',
+  f7: 'speed',
+  f8: 'output',
+  core: 'luck',
+};
 
 /** Numele agenților, câte unul pentru fiecare clădire. Ei rămân aceiași în toate sectoarele; doar echipamentul se schimbă. */
 export const AGENT_NAMES: Record<Owner, string> = {

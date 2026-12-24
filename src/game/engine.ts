@@ -1,8 +1,10 @@
 import {
+  BLOOM_SECONDS,
   CORE,
   FACTORIES,
   LEVEL_GROWTH,
   MAX_LEVEL,
+  METEORITE_SAP_SECONDS,
   METEORITE_STARLIGHT_SECONDS,
   MILESTONES,
   MULTIPLIER_LEVELS,
@@ -19,9 +21,10 @@ import {
   type FactoryId,
   type Owner,
 } from '../data/balance';
-import { LEVELS } from '../data/config';
+import { LEVELS, type Talent } from '../data/config';
 import { gatherStarlight, genesisBoost, isRingDone, starlightRate } from './genesis';
 import { Decimal } from './numbers';
+import { gatherSap, growBloom, isPartDone, isTreeOpen, sapRate, treeBoost } from './worldTree';
 
 export const OWNERS: readonly Owner[] = [...FACTORIES.map((factory) => factory.id), CORE.id];
 /** Antena: ultima unitate a sectorului. Nu produce; după ea urmează meteoriții. */
@@ -63,6 +66,16 @@ export interface GameState {
   outposts: number[];
   /** Câte segmente ale Genesis Engine sunt forjate, din toate inelele. */
   segments: number;
+  /** Seva: moneda Copacului-lume, strânsă de agenți pe planetele vii (vezi worldTree.ts). */
+  sap: Decimal;
+  /** Câți lăstari ai Copacului-lume au crescut, din toate părțile lui. */
+  shoots: number;
+  /** Nivelul de antrenament al fiecărui agent; unul care lipsește e la nivelul 1. */
+  training: Partial<Record<Owner, number>>;
+  /** Talentele alese de jucător; un agent care lipsește îl are pe cel de pornire. */
+  talents: Partial<Record<Owner, Talent>>;
+  /** De câte secunde crește floarea de aur. */
+  bloom: number;
   /**
    * Unitățile devenite disponibile pe care jucătorul nu le-a deschis încă: au un punct roșu
    * în card și în meniul Info până la prima deschidere.
@@ -95,6 +108,11 @@ export function createInitialState(): GameState {
     starlight: ZERO,
     outposts: [],
     segments: 0,
+    sap: ZERO,
+    shoots: 0,
+    training: {},
+    talents: {},
+    bloom: 0,
     // A doua fabrică e disponibilă de la început: are punctul roșu până o deschide jucătorul.
     unseen: [FACTORIES[1].id],
   };
@@ -162,7 +180,7 @@ export function taskTime(s: GameState, owner: Owner): number {
 export function perTask(s: GameState, owner: Owner): Decimal {
   const level = s.levels[owner];
   if (level === 0) return ZERO;
-  const boost = starOutput(level) * multiplierOf(s, owner) * sectorBoost(s) * genesisBoost(s) * PACE;
+  const boost = starOutput(level) * multiplierOf(s, owner) * sectorBoost(s) * genesisBoost(s) * treeBoost(s) * PACE;
   if (isCore(owner)) return Decimal.pow(CORE.levelGrowth, level - 1).times(CORE.rate * CORE.interval * boost);
   const factory = findFactory(owner);
   return new Decimal((factory.unlockCost / factory.payback) * factory.cycle).times(level * boost);
@@ -351,32 +369,36 @@ export const canHarvest = (s: GameState) => {
 
 /** Cât Starlight aduce un meteorit cules acum; 0 în afara sezonului cu Genesis Engine. */
 export const meteoriteStarlight = (s: GameState) => starlightRate(s) * METEORITE_STARLIGHT_SECONDS;
+/** Câtă sevă aduce un meteorit cules acum; 0 în afara planetelor vii. */
+export const meteoriteSap = (s: GameState) => sapRate(s) * METEORITE_SAP_SECONDS;
 
 /** Culege meteoritul de pe locul `index`. Întoarce aceeași stare dacă nu se poate. */
 export function harvest(s: GameState, index: number): GameState {
   const cost = meteoriteCost(s);
   if (cost === null || s.energy.lt(cost)) return s;
   if (!Number.isInteger(index) || index < 0 || index >= meteoriteCount(s) || s.harvested.includes(index)) return s;
-  return { ...s, energy: s.energy.minus(cost), harvested: [...s.harvested, index], starlight: s.starlight.plus(meteoriteStarlight(s)) };
+  return { ...s, energy: s.energy.minus(cost), harvested: [...s.harvested, index], starlight: s.starlight.plus(meteoriteStarlight(s)), sap: s.sap.plus(meteoriteSap(s)) };
 }
 
 /** Antena e construită și toți meteoriții sunt culeși. */
 export const isHarvestDone = (s: GameState) => s.antenna && s.harvested.length >= meteoriteCount(s);
-/** Tot ce cere sectorul e gata: meteoriții și, în sezonul cu Genesis Engine, inelul lui. */
-export const isSectorComplete = (s: GameState) => isHarvestDone(s) && isRingDone(s);
+/** Tot ce cere sectorul e gata: meteoriții și inelul lui din Genesis Engine sau partea lui din Copacul-lume. */
+export const isSectorComplete = (s: GameState) => isHarvestDone(s) && isRingDone(s) && isPartDone(s);
 /** Portalul spre sectorul următor e deschis. După ultimul sector nu mai apare. */
 export const isPortalOpen = (s: GameState) => isSectorComplete(s) && hasNextSector(s);
 
-export type SectorStage = 'build' | 'meteorites' | 'ring' | 'portal' | 'done';
+export type SectorStage = 'build' | 'meteorites' | 'ring' | 'tree' | 'portal' | 'done';
 
 /**
- * Etapa sectorului: fabricile și Antena, meteoriții, inelul (doar în sezonul cu Genesis Engine), portalul deschis
- * sau, după ultimul sector, gata. Inelul se poate construi de la început; e etapă doar dacă a rămas ultimul.
+ * Etapa sectorului: fabricile și Antena, meteoriții, inelul (în sezonul cu Genesis Engine) sau partea copacului (pe
+ * planetele vii), portalul deschis sau, după ultimul sector, gata. Inelul și copacul cresc de la început; sunt etape
+ * doar dacă au rămas ultimele.
  */
 export function sectorStage(s: GameState): SectorStage {
   if (!s.antenna) return 'build';
   if (s.harvested.length < meteoriteCount(s)) return 'meteorites';
   if (!isRingDone(s)) return 'ring';
+  if (!isPartDone(s)) return 'tree';
   return hasNextSector(s) ? 'portal' : 'done';
 }
 
@@ -438,22 +460,26 @@ export function step(s: GameState, seconds: number): { state: GameState; tasks: 
   if (shipped.gt(0)) tasks[CORE.id] = shipments;
 
   const { state, earned } = earn({ ...s, progress, stock: stock.minus(shipped), lost }, shipped);
-  return { state: gatherStarlight(state, seconds), tasks, earned };
+  const gathered = gatherSap(gatherStarlight(state, seconds), seconds);
+  return { state: growBloom(gathered, seconds, () => income(gathered)), tasks, earned };
 }
 
 /**
  * Cât jucătorul e plecat, nucleul doar strânge în depozit, până se umple. Restul se pierde.
- * Avanposturile trimit Starlight cât timp ar încăpea în depozit producția nucleului.
+ * Avanposturile trimit Starlight, iar agenții strâng sevă, cât timp ar încăpea în depozit producția nucleului.
+ * Floarea de aur se deschide și îl așteaptă pe jucător.
  */
 export function away(s: GameState, seconds: number) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return { state: s, gathered: ZERO, lost: ZERO, starlight: ZERO };
+  if (!Number.isFinite(seconds) || seconds <= 0) return { state: s, gathered: ZERO, lost: ZERO, starlight: ZERO, sap: ZERO };
   const room = Decimal.max(storageCapacity(s).minus(s.stock), 0);
   const made = production(s).times(seconds);
   const gathered = Decimal.min(made, room);
   const lost = made.minus(gathered);
   const stored = { ...s, stock: s.stock.plus(gathered), lost: s.lost.plus(lost) };
-  const next = gatherStarlight(stored, Math.min(seconds, CORE.storageSeconds * storageMultiplier(s)));
-  return { state: next, gathered, lost, starlight: next === stored ? ZERO : next.starlight.minus(s.starlight) };
+  const worked = Math.min(seconds, CORE.storageSeconds * storageMultiplier(s));
+  const next = gatherSap(gatherStarlight(stored, worked), worked);
+  const state = isTreeOpen(s) ? { ...next, bloom: Math.max(next.bloom, Math.min(next.bloom + seconds, BLOOM_SECONDS)) } : next;
+  return { state, gathered, lost, starlight: next.starlight.minus(s.starlight).plus(0), sap: next.sap.minus(s.sap).plus(0) };
 }
 
 /**

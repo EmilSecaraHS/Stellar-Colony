@@ -4,6 +4,7 @@ import { AGENT_FACTOR, AGENT_LEVEL, AGENT_PAYBACK, AGENT_POCKET, FACTORIES, MAX_
 import { value } from './advisor';
 import { antennaCost, buyLevels, costFor, levelCost, meteoriteCost, nextCost, nextMilestone, OWNERS, type GameState } from './engine';
 import type { Decimal } from './numbers';
+import { isTreeOpen } from './worldTree';
 
 /** Prețul angajării, o singură dată: agentul rămâne în colonie și în sectoarele următoare. */
 export const agentCost = (owner: Owner): Decimal => levelCost(owner, AGENT_LEVEL).times(AGENT_FACTOR);
@@ -12,9 +13,10 @@ export const isHired = (s: GameState, owner: Owner) => s.agents[owner] !== undef
 /** Agentul e angajat și lucrează (nu l-a oprit jucătorul). */
 export const isWorking = (s: GameState, owner: Owner) => s.agents[owner] === true;
 
-/** Un agent se poate angaja cât clădirea lui e deblocată și mai are niveluri de cumpărat. */
-export const canHire = (s: GameState, owner: Owner) =>
-  !isHired(s, owner) && s.levels[owner] > 0 && s.levels[owner] < MAX_LEVEL && s.energy.gte(agentCost(owner));
+/** Agentul mai are ce face: clădirea lui are niveluri de cumpărat sau, pe planetele vii, are sevă de strâns. */
+export const hasWork = (s: GameState, owner: Owner) => s.levels[owner] > 0 && (s.levels[owner] < MAX_LEVEL || isTreeOpen(s));
+/** Un agent se poate angaja cât clădirea lui e deblocată și mai are ce face. */
+export const canHire = (s: GameState, owner: Owner) => !isHired(s, owner) && hasWork(s, owner) && s.energy.gte(agentCost(owner));
 
 /** Întoarce aceeași stare dacă agentul nu se poate angaja acum. Agentul nou începe imediat lucrul. */
 export function hireAgent(s: GameState, owner: Owner): GameState {

@@ -27,7 +27,8 @@ type Genesis = Pick<GameState, 'sector' | 'starlight' | 'outposts' | 'segments'>
 
 /** Câte inele se pot construi până în sectorul dat (cu tot cu al lui). */
 export const ringsAt = (sector: number) => GENESIS_SECTORS.filter((item) => item <= sector).length;
-export const isGenesisOpen = (s: Pick<GameState, 'sector'>) => ringsAt(s.sector) > 0;
+/** Construcția lucrează doar în sezonul ei; după el rămân steaua aprinsă și bonusul segmentelor. */
+export const isGenesisOpen = (s: Pick<GameState, 'sector'>) => GENESIS_SECTORS.includes(s.sector);
 
 // ---------- avanposturile ----------
 

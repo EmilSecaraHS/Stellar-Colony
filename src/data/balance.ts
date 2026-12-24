@@ -109,6 +109,40 @@ export const OUTPOST_MAX_LEVEL = 200;
 /** În sezon, fiecare meteorit cules aduce și Starlight, cât trimit avanposturile în atâtea secunde. */
 export const METEORITE_STARLIGHT_SECONDS = 30;
 
+// ---------- Copacul-lume (sezonul Living Worlds) ----------
+
+/** Fiecare parte a copacului are câte un lăstar pentru fiecare fabrică a coloniei. */
+export const SHOOTS_PER_PART = 8;
+/** De câte ori crește toată producția la fiecare lăstar. */
+export const SHOOT_BOOST = 1.2;
+/** Prețul primului lăstar, în sevă, și de câte ori costă mai mult fiecare următor. */
+export const SHOOT_COST = 17000;
+export const SHOOT_GROWTH = 1.135;
+
+/** Sevă pe secundă de la un agent la nivelul 1. */
+export const SAP_RATE = 1;
+/** Prețul nivelului 2 al unui agent, în Stellar Energy. */
+export const TRAIN_COST = 8e39;
+export const TRAIN_GROWTH = 1.4;
+/** La fiecare atâtea niveluri, un agent strânge de două ori mai multă sevă. */
+export const TRAIN_STAR = 10;
+export const TRAIN_MAX_LEVEL = 100;
+/** Cât adaugă talentul unui agent la nivelul 1 și cu fiecare nivel. */
+export const TALENT_BASE = 0.25;
+export const TALENT_LEVEL = 0.01;
+/** Norocul lucrează doar la floarea de aur, deci cântărește mai mult. */
+export const LUCK_WEIGHT = 1.5;
+
+/** La câte secunde se deschide floarea de aur și cât așteaptă atingerea jucătorului, înainte să o culeagă agenții. */
+export const BLOOM_SECONDS = 150;
+export const BLOOM_WAIT_SECONDS = 30;
+/** Câte secunde de energie și de sevă aduce floarea culeasă de agenți, fără talente la noroc. */
+export const BLOOM_REWARD_SECONDS = 15;
+/** De câte ori mai mult aduce dacă o atinge jucătorul. */
+export const BLOOM_TAP = 2;
+/** În sezon, fiecare meteorit cules aduce și sevă, cât strâng agenții în atâtea secunde. */
+export const METEORITE_SAP_SECONDS = 30;
+
 // ---------- agenții ----------
 
 /** Un agent costă de atâtea ori prețul nivelului de referință al clădirii lui (cam cât deblocarea fabricii următoare). */

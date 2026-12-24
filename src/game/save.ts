@@ -1,5 +1,5 @@
-import { CORE, FACTORIES, MAX_LEVEL, MULTIPLIERS, OUTPOST_MAX_LEVEL, REVENUES, SPEEDS, STORAGES } from '../data/balance';
-import { LEVELS } from '../data/config';
+import { BLOOM_SECONDS, BLOOM_WAIT_SECONDS, CORE, FACTORIES, MAX_LEVEL, MULTIPLIERS, OUTPOST_MAX_LEVEL, REVENUES, SPEEDS, STORAGES, TRAIN_MAX_LEVEL, type Owner } from '../data/balance';
+import { LEVELS, type Talent } from '../data/config';
 import {
   ANTENNA,
   createInitialState,
@@ -13,10 +13,11 @@ import {
 } from './engine';
 import { SEGMENTS } from './genesis';
 import { Decimal } from './numbers';
+import { SHOOTS, TALENTS } from './worldTree';
 
 /**
  * Versiunea 4: colonia, cu unitățile încă nedeschise (punctul roșu), Antena și meteoriții. O salvare din versiunea 3
- * se citește mai departe, cu valorile noi completate; la fel una fără Genesis Engine. Versiunile 1 și 2 erau pădurea.
+ * se citește mai departe, cu valorile noi completate; la fel una fără Genesis Engine sau fără Copacul-lume. Versiunile 1 și 2 erau pădurea.
  */
 export const SAVE_VERSION = 4;
 /** Cea mai veche versiune care se mai poate citi. */
@@ -53,6 +54,11 @@ export function serializeSave({ state, savedAt }: SaveData): string {
       starlight: state.starlight.toString(),
       outposts: state.outposts,
       segments: state.segments,
+      sap: state.sap.toString(),
+      shoots: state.shoots,
+      training: state.training,
+      talents: state.talents,
+      bloom: state.bloom,
       unseen: state.unseen,
     },
   });
@@ -119,6 +125,30 @@ function parseAgents(value: unknown, state: GameState): GameState['agents'] {
   return agents;
 }
 
+/** Un tabel pe agenți (antrenamentul sau talentele); o salvare de dinaintea lui nu are nimic în el. */
+function parseCrew<T>(value: unknown, parse: (item: unknown) => T): Partial<Record<Owner, T>> {
+  if (value === undefined) return {};
+  if (!isObject(value)) throw new Error('tabel invalid');
+  const table: Partial<Record<Owner, T>> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const owner = OWNERS.find((other) => other === key);
+    if (!owner) throw new Error('agent invalid');
+    table[owner] = parse(item);
+  }
+  return table;
+}
+
+function parseTalent(value: unknown): Talent {
+  const talent = TALENTS.find((item) => item === value);
+  if (!talent) throw new Error('talent invalid');
+  return talent;
+}
+
+function parseBloom(value: unknown): number {
+  if (typeof value !== 'number' || !(value >= 0 && value <= BLOOM_SECONDS + BLOOM_WAIT_SECONDS)) throw new Error('floare invalidă');
+  return value;
+}
+
 /** Meteoriții culeși: locuri diferite, între 0 și numărul meteoriților sectorului. */
 function parseHarvested(value: unknown, state: GameState): number[] {
   if (value === undefined) return [];
@@ -167,6 +197,11 @@ export function parseSave(raw: string): SaveData {
     starlight: 'starlight' in state ? parseAmount(state.starlight) : initial.starlight,
     outposts: parseOutposts(state.outposts),
     segments: 'segments' in state ? parseCount(state.segments, 0, SEGMENTS) : 0,
+    sap: 'sap' in state ? parseAmount(state.sap) : initial.sap,
+    shoots: 'shoots' in state ? parseCount(state.shoots, 0, SHOOTS) : 0,
+    training: parseCrew(state.training, (item) => parseCount(item, 1, TRAIN_MAX_LEVEL)),
+    talents: parseCrew(state.talents, parseTalent),
+    bloom: 'bloom' in state ? parseBloom(state.bloom) : 0,
   };
   if ('antenna' in state && typeof state.antenna !== 'boolean') throw new Error('antenă invalidă');
   parsed.antenna = state.antenna === true;

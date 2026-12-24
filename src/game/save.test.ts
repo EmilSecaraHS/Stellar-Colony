@@ -94,6 +94,28 @@ describe('formatul salvării', () => {
     expect(old.segments).toBe(0);
   });
 
+  it('păstrează Copacul-lume; o salvare de dinaintea lui pornește de la zero', () => {
+    const state: GameState = {
+      ...sample(),
+      sector: 13,
+      segments: 48,
+      sap: new Decimal('2.5e7'),
+      shoots: 19,
+      training: { f1: 12, core: 3 },
+      talents: { f1: 'luck', f2: 'output' },
+      bloom: 42.5,
+    };
+    const raw = serializeSave({ state, savedAt: START });
+    const loaded = parseSave(raw).state;
+    expect(loaded.sap.toNumber()).toBe(2.5e7);
+    expect(loaded).toMatchObject({ shoots: 19, training: { f1: 12, core: 3 }, talents: { f1: 'luck', f2: 'output' }, bloom: 42.5 });
+    const data = JSON.parse(raw);
+    for (const key of ['sap', 'shoots', 'training', 'talents', 'bloom']) delete data.state[key];
+    const old = parseSave(JSON.stringify(data)).state;
+    expect(old.sap.toNumber()).toBe(0);
+    expect(old).toMatchObject({ shoots: 0, training: {}, talents: {}, bloom: 0 });
+  });
+
   it('o fabrică lipsă din salvare primește valorile de pornire', () => {
     const data = JSON.parse(serializeSave({ state: createInitialState(), savedAt: START }));
     delete data.state.levels.f6;
@@ -125,6 +147,11 @@ describe('formatul salvării', () => {
     ['prea multe perkuri', withState({ multipliers: { f1: 7 } })],
     ['sector inexistent', withState({ sector: 99 })],
     ['segmente prea multe', withState({ segments: 99 })],
+    ['lăstari prea mulți', withState({ shoots: 99 })],
+    ['talent inexistent', withState({ talents: { f1: 'magic' } })],
+    ['talent la un agent inexistent', withState({ talents: { f99: 'luck' } })],
+    ['antrenament la nivelul 0', withState({ training: { f1: 0 } })],
+    ['floare de aur prea bătrână', withState({ bloom: 1e6 })],
     ['avanpost la nivelul 0', withState({ outposts: [1, 0] })],
     ['avanposturi care nu sunt o listă', withState({ outposts: 3 })],
     ['Starlight negativ', withState({ starlight: '-1' })],

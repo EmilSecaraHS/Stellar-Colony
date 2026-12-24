@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CORE, FACTORIES, LEVEL_GROWTH, MILESTONES, MULTIPLIERS, PACE, SECTOR_BOOST } from '../data/balance';
-import { LEVELS } from '../data/config';
+import { LEVELS, SEASONS } from '../data/config';
 import { recommendations } from './advisor';
 import { SEGMENTS } from './genesis';
+import { SHOOTS } from './worldTree';
 import {
   ANTENNA,
   away,
@@ -378,18 +379,20 @@ describe('sectoarele', () => {
     expect(travel(early)).toBe(early);
     const partial = harvest(buildAntenna(builtUp()), 0);
     expect(travel(partial)).toBe(partial);
-    // Pe ultimele hărți se construiește și Genesis Engine (vezi genesis.test.ts): aici inelele sunt gata.
-    const last = harvestAll(buildAntenna({ ...builtUp(), sector: LEVELS.length - 1, segments: SEGMENTS }));
+    // Ultimele sezoane au și construcția lor (vezi genesis.test.ts și worldTree.test.ts): aici sunt gata amândouă.
+    const last = harvestAll(buildAntenna({ ...builtUp(), sector: LEVELS.length - 1, segments: SEGMENTS, shoots: SHOOTS }));
     expect(isSectorComplete(last)).toBe(true);
     expect(isPortalOpen(last)).toBe(false);
     expect(sectorStage(last)).toBe('done');
     expect(travel(last)).toBe(last);
   });
 
-  it('fiecare sector are mai mulți meteoriți decât cel dinainte, începând cu 10–15', () => {
+  it('fiecare sector are mai mulți meteoriți decât cel dinainte din sezonul lui, începând cu 10–15', () => {
     expect(LEVELS[0].meteorites.count).toBeGreaterThanOrEqual(10);
     expect(LEVELS[0].meteorites.count).toBeLessThanOrEqual(15);
-    for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].meteorites.count).toBeGreaterThan(LEVELS[i - 1].meteorites.count);
+    for (const { sectors } of SEASONS) {
+      for (const i of sectors.slice(1)) expect(LEVELS[i].meteorites.count).toBeGreaterThan(LEVELS[i - 1].meteorites.count);
+    }
   });
 });
 

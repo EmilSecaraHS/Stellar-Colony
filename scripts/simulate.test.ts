@@ -8,10 +8,35 @@
 // deblocările și cumpără perkurile care merită; nivelurile le cumpără agenții, după ce sunt angajați.
 // În sezonul cu Genesis Engine, amândoi îmbunătățesc avanposturile cât inelul ar dura mai mult decât Antena și
 // meteoriții, altfel strâng pentru meteoriți; segmentele le forjează imediat ce ajunge Starlight.
-// Variabile: SIM_MINUTES (implicit 400), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0).
+// Pe planetele vii, amândoi antrenează agentul care scurtează cel mai mult ce a rămas din sector și cresc lăstarii
+// imediat ce ajunge seva. Talentele rămân cele de pornire. Jucătorul optim atinge floarea de aur când se deschide; cel
+// relaxat o lasă agenților.
+// Variabile: SIM_MINUTES (implicit 700), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0),
+// SIM_SECTOR (de la 1; începe acolo, cu toate clădirile la maximum: util la reglarea prețurilor unui sezon) și
+// SIM_TALENTS (toți agenții cu același talent: speed, output sau luck).
 import { expect, it } from 'vitest';
-import { AGENT_SECONDS, FACTORIES, MAX_LEVEL, METEORITE_STARLIGHT_SECONDS, PACE, SEGMENT_COST, SEGMENT_GROWTH, SEGMENTS_PER_RING, type Owner } from '../src/data/balance';
-import { LEVEL1_TARGET_MINUTES, LEVELS } from '../src/data/config';
+import {
+  AGENT_SECONDS,
+  BLOOM_SECONDS,
+  FACTORIES,
+  MAX_LEVEL,
+  METEORITE_SAP_SECONDS,
+  METEORITE_STARLIGHT_SECONDS,
+  MULTIPLIERS,
+  PACE,
+  REVENUES,
+  SEGMENT_COST,
+  SEGMENT_GROWTH,
+  SEGMENTS_PER_RING,
+  SHOOT_COST,
+  SHOOT_GROWTH,
+  SHOOTS_PER_PART,
+  SPEEDS,
+  TRAIN_GROWTH,
+  TRAIN_STAR,
+  type Owner,
+} from '../src/data/balance';
+import { LEVEL1_TARGET_MINUTES, LEVELS, type Talent } from '../src/data/config';
 import { score } from '../src/game/advisor';
 import { hireAgent, isHired, isWorking, runAgents } from '../src/game/agents';
 import {
@@ -43,11 +68,14 @@ import {
 } from '../src/game/engine';
 import { bestOutpost, canForge, forgeSegment, isGenesisOpen, isRingDone, outpostCost, ringsAt, starlightRate, upgradeOutpost } from '../src/game/genesis';
 import type { Decimal } from '../src/game/numbers';
+import { bloomSeconds, canGrow, crewOf, growShoot, isBloomOpen, isTreeOpen, partsAt, pickBloom, sapRate, trainAgent, trainCost, trainingOf, treeBoost } from '../src/game/worldTree';
 import { formatAmount } from '../src/ui/format';
 
-const MINUTES = Number(process.env.SIM_MINUTES ?? 400);
+const MINUTES = Number(process.env.SIM_MINUTES ?? 700);
 const DT = Number(process.env.SIM_STEP ?? 1);
 const IMPULSE_SECONDS = Number(process.env.IMPULSE_SECONDS ?? 0);
+const FIRST_SECTOR = Number(process.env.SIM_SECTOR ?? 1) - 1;
+const ONE_TALENT = process.env.SIM_TALENTS as Talent | undefined;
 /** Jucătorul relaxat: la câte secunde se uită pe joc și câte niveluri cumpără dintr-o apăsare lungă, cât clădirea nu are agent. */
 const GLANCE_SECONDS = 10;
 const HOLD_LEVELS = 5;
@@ -149,6 +177,67 @@ function outpostOption(state: GameState): Option | null {
   if (cost.toNumber() / rate > ringSeconds(state) - ringSeconds({ ...after, energy: state.energy }) && isSectorBuilt(state) && state.energy.lt(cost)) return null;
   return { cost, buy: (s) => upgradeOutpost(s, world), label: `avanpostul ${world + 1}` };
 }
+
+/** Cât mai cere sectorul, în secunde: energia și seva cresc deodată, deci hotărăște cea mai lentă; cealaltă contează puțin. */
+function treeSeconds(state: GameState, rate: number, spent: number, tapped: boolean): number {
+  const bloom = 1 + bloomSeconds(state, tapped) / BLOOM_SECONDS;
+  const energy = state.energy.toNumber();
+  let sap = -state.sap.toNumber();
+  for (let i = state.shoots; i < partsAt(state.sector) * SHOOTS_PER_PART; i++) sap += SHOOT_COST * SHOOT_GROWTH ** i;
+  const money = Math.max(remaining(state) + spent - energy, 0) / (rate * bloom);
+  const tree = Math.max(sap / (sapRate(state) * bloom) - (meteoriteCount(state) - state.harvested.length) * METEORITE_SAP_SECONDS, 0) + Math.max(spent - energy, 0) / rate;
+  return Math.max(money, tree) + 0.15 * (money + tree);
+}
+
+/** Pe planetele vii: agentul al cărui antrenament scurtează cel mai mult sectorul, pentru prețul lui; null dacă nu merită niciunul. */
+function trainOption(state: GameState, tapped: boolean): Option | null {
+  if (!isTreeOpen(state)) return null;
+  const rate = income(state).toNumber();
+  const boost = treeBoost(state);
+  const now = treeSeconds(state, rate, 0, tapped);
+  let best: { owner: Owner; cost: Decimal; worth: number } | null = null;
+  for (const owner of crewOf(state)) {
+    const cost = trainCost(state, owner);
+    if (cost === null) continue;
+    const level = trainingOf(state, owner);
+    for (const target of [level + 1, (Math.floor(level / TRAIN_STAR) + 1) * TRAIN_STAR]) {
+      const price = cost.toNumber() * ((TRAIN_GROWTH ** (target - level) - 1) / (TRAIN_GROWTH - 1));
+      const after = { ...state, training: { ...state.training, [owner]: target } };
+      const win = now - treeSeconds(after, (rate * treeBoost(after)) / boost, price, tapped);
+      if (win > 0 && (!best || win / price > best.worth)) best = { owner, cost, worth: win / price };
+    }
+  }
+  if (!best) return null;
+  const { owner, cost } = best;
+  return { cost, buy: (s) => trainAgent(s, owner), label: `antrenament ${SHORT[owner]}` };
+}
+
+/** Pe planetele vii lucrează toți agenții: cine nu i-a angajat până acum îi angajează la sosire. */
+function arrive(state: GameState): GameState {
+  if (!isTreeOpen(state)) return state;
+  const crew = OWNERS.reduce((s, owner) => hireAgent(s, owner), state);
+  return ONE_TALENT ? { ...crew, talents: Object.fromEntries(OWNERS.map((owner) => [owner, ONE_TALENT])) } : crew;
+}
+
+/** Colonia de la începutul simulării: una nouă sau una cu toate clădirile la maximum, în sectorul SIM_SECTOR. */
+function start(): GameState {
+  const fresh = createInitialState();
+  if (FIRST_SECTOR === 0) return fresh;
+  const all = <T>(value: T) => Object.fromEntries(OWNERS.map((owner) => [owner, value])) as Record<Owner, T>;
+  return arrive({
+    ...fresh,
+    levels: all(MAX_LEVEL),
+    multipliers: all(MULTIPLIERS.length),
+    speeds: Object.fromEntries(FACTORIES.map((factory) => [factory.id, SPEEDS.length])) as GameState['speeds'],
+    revenue: REVENUES.length,
+    sector: FIRST_SECTOR,
+    segments: Math.max(ringsAt(FIRST_SECTOR - 1), 0) * SEGMENTS_PER_RING,
+    shoots: Math.max(partsAt(FIRST_SECTOR - 1), 0) * SHOOTS_PER_PART,
+    energy: fresh.energy.plus(LEVELS[FIRST_SECTOR].antennaCost / 100),
+    totalEarned: fresh.totalEarned.plus(LEVELS[FIRST_SECTOR - 1].checkpoint),
+  });
+}
+
 const isSectorBuilt = (state: GameState) => state.antenna && state.harvested.length >= meteoriteCount(state);
 
 /** Cea mai lungă pauză între două cumpărări, pe intervale de timp (minute). */
@@ -162,7 +251,7 @@ function gaps(purchases: number[], windows: [number, number][]) {
 }
 
 it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cumpără optim'}`, () => {
-  let state = createInitialState();
+  let state = start();
   const lines: string[] = [];
   const purchases: number[] = [];
   const levelTimes: number[] = [];
@@ -184,8 +273,13 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
         purchases.push(t);
         continue;
       }
+      if (canGrow(state) || isBloomOpen(state)) {
+        state = canGrow(state) ? growShoot(state) : pickBloom(state, income(state));
+        purchases.push(t);
+        continue;
+      }
       const best = choose(state);
-      const goal = outpostOption(state) ?? objective(state);
+      const goal = outpostOption(state) ?? trainOption(state, true) ?? objective(state);
       const rate = Math.max(income(state).toNumber(), 1e-9);
       // Un upgrade merită doar dacă se amortizează înainte ca jucătorul să strângă tot ce a rămas din sector.
       const saving = goal !== null && (!best || best.score > remaining(state) / rate || (IMPULSE_SECONDS > 0 && state.energy.gte(goal.cost)));
@@ -193,26 +287,26 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
       if (!pick || state.energy.lt(pick.cost)) break;
       state = pick.buy(state);
       purchases.push(t);
-      if (pick.label.startsWith('deblocare') || (pick === goal && !pick.label.startsWith('avanpost'))) {
+      if (pick.label.startsWith('deblocare') || (pick === goal && !/^(avanpost|antrenament)/.test(pick.label))) {
         lines.push(`${time(t)}  ${pick.label}   (venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)})`);
       }
     }
 
-    while (isSectorComplete(state) && levelTimes.length < LEVELS.length) {
+    while (isSectorComplete(state) && levelTimes.length < LEVELS.length - FIRST_SECTOR) {
       levelTimes.push(t);
       const previous = levelTimes.length > 1 ? levelTimes[levelTimes.length - 2] : 0;
-      const parts = OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ');
+      const parts = isTreeOpen(state) ? `agenții: ${OWNERS.map((owner) => trainingOf(state, owner)).join(' ')}` : OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ');
       lines.push(
-        `${time(t)}  === nivelul ${levelTimes.length} complet (+${time(t - previous)}): venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)} | ${parts}`,
+        `${time(t)}  === nivelul ${FIRST_SECTOR + levelTimes.length} complet (+${time(t - previous)}): venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)} | ${parts}`,
       );
       if (levelTimes.length === 1) {
         level1 = t;
         levelIncome = income(state).toNumber();
       }
       if (!hasNextSector(state)) break;
-      state = travel(state);
+      state = arrive(travel(state));
     }
-    if (levelTimes.length === LEVELS.length) break;
+    if (levelTimes.length === LEVELS.length - FIRST_SECTOR) break;
   }
 
   const windows = gaps(purchases, [
@@ -239,7 +333,7 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
     ].join('\n'),
   );
 
-  if (IMPULSE_SECONDS > 0) return;
+  if (IMPULSE_SECONDS > 0 || FIRST_SECTOR > 0) return;
   // Nivelul 1 durează cât ținta (±10%) și ajunge în zona ac–ad.
   expect(level1 / 60).toBeGreaterThan(LEVEL1_TARGET_MINUTES * 0.9);
   expect(level1 / 60).toBeLessThan(LEVEL1_TARGET_MINUTES * 1.1);
@@ -254,12 +348,12 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
 }, 30 * 60_000);
 
 it('simulare: nivelurile, jucător relaxat, cu agenți', () => {
-  let state = createInitialState();
+  let state = start();
   const lines: string[] = [];
   const levelTimes: number[] = [];
   let taps = 0;
 
-  for (let t = DT; t <= MINUTES * 60 && levelTimes.length < LEVELS.length; t += DT) {
+  for (let t = DT; t <= MINUTES * 60 && levelTimes.length < LEVELS.length - FIRST_SECTOR; t += DT) {
     state = step(state, DT).state;
     for (let i = 0; i < DT / AGENT_SECONDS; i++) state = runAgents(state);
     if (t % GLANCE_SECONDS !== 0) continue;
@@ -297,18 +391,23 @@ it('simulare: nivelurile, jucător relaxat, cu agenți', () => {
         pass(forgeSegment(state));
         continue;
       }
-      const goal = saving ? null : (outpostOption(state) ?? objective(state));
+      if (canGrow(state)) {
+        pass(growShoot(state));
+        continue;
+      }
+      const goal = saving ? null : (outpostOption(state) ?? trainOption(state, false) ?? objective(state));
       if (!goal || state.energy.lt(goal.cost)) break;
       pass(goal.buy(state), goal.label === 'Antena' ? goal.label : undefined);
     }
     if (isSectorComplete(state)) {
       levelTimes.push(t);
-      lines.push(`${time(t)}  === nivelul ${levelTimes.length} complet: ${taps} atingeri până acum | ${OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ')}`);
-      if (hasNextSector(state)) state = travel(state);
+      lines.push(`${time(t)}  === nivelul ${FIRST_SECTOR + levelTimes.length} complet: ${taps} atingeri până acum | ${OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ')}`);
+      if (hasNextSector(state)) state = arrive(travel(state));
     }
   }
 
   console.log(['Simulare: jucător relaxat, cu agenți', ...lines].join('\n'));
+  if (FIRST_SECTOR > 0) return;
   // Agenții nu strică ritmul: cu ei, nivelul 1 ține aproape cât la jucătorul optim, nici mult mai puțin, nici mult mai mult.
   expect(levelTimes).toHaveLength(LEVELS.length);
   expect(levelTimes[0] / 60).toBeGreaterThan(LEVEL1_TARGET_MINUTES * 0.9);
