@@ -19,6 +19,8 @@ import {
   type Texture,
 } from 'three';
 import { makeDecor, makeRoute, pointAt, routeLength, BRANCHES, TRUNK, type Point, type Rect } from '../ui/mapLayout';
+import { CITY_POINT, CITY_REACH } from './city/layout';
+import { LAND_REACH, LAND_SPOTS, landPoint } from './scenery/spots';
 import { flatAt, frameAt, MAP_ORIGIN, PX_PER_UNIT, R, surfacePoint, toFlat } from './asteroid';
 import { GROUND_SPAN_PX } from './textures';
 
@@ -163,10 +165,18 @@ export function createPipes(): Group {
 
 // ---------- rocile ----------
 
+/** Locul orașului sau al unei scene mari de la orizont, cu puțin sol liber în fața ei. */
+const inLand = (x: number, y: number) =>
+  Math.hypot(x - CITY_POINT[0], y - CITY_POINT[1]) < CITY_REACH * PX_PER_UNIT + 25 ||
+  LAND_SPOTS.some((spot) => {
+    const [cx, cy] = landPoint({ ...spot, u: spot.u * 0.95, v: spot.v * 0.95 });
+    return Math.hypot(x - cx, y - cy) < LAND_REACH * spot.size * PX_PER_UNIT + 25;
+  });
+
 /** Pietrele de pe sol, desenate toate dintr-o dată (instancing). Pietrele mici dispar când camera e departe (LOD). */
 export function createRocks() {
   const { spots } = makeDecor();
-  const rocks = spots.filter((spot) => spot.pick >= 0.62);
+  const rocks = spots.filter((spot) => spot.pick >= 0.62 && !inLand(spot.x, spot.y));
   // Mai multe pietre, pe tot solul din jurul hărții, ca marginea asteroidului să nu fie goală.
   let seed = 3;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -174,7 +184,9 @@ export function createRocks() {
   for (let i = 0; i < 900; i++) {
     const angle = rand() * Math.PI * 2;
     const distance = (9 + rand() * 24) * PX_PER_UNIT;
-    far.push({ x: MAP_ORIGIN[0] + Math.cos(angle) * distance, y: MAP_ORIGIN[1] + Math.sin(angle) * distance, r: 10 + rand() * 40 });
+    const rock = { x: MAP_ORIGIN[0] + Math.cos(angle) * distance, y: MAP_ORIGIN[1] + Math.sin(angle) * distance, r: 10 + rand() * 40 };
+    // Scenele de la orizont rămân libere, mai ales în față, spre colonie.
+    if (!inLand(rock.x, rock.y)) far.push(rock);
   }
   const geometry = new DodecahedronGeometry(1, 0);
   const material = new MeshLambertMaterial({ flatShading: true });

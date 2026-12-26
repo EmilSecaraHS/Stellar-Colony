@@ -61,13 +61,37 @@ export const aura = (color: string, opacity: number) => new MeshBasicMaterial({ 
 /** Sticlă colorată, prin care se vede lumina dinăuntru. */
 export const glass = (color: string, opacity = 0.4) => new MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false });
 
+/** Materialele comune nu se eliberează odată cu un obiect: le folosesc și altele. */
+export const isShared = (material: Material) => [...shared.values()].includes(material);
+
+/** Aceleași piese, fără ceața de la orizont: pentru ce plutește departe, pe cer. */
+export function clearOfFog(root: Object3D) {
+  root.traverse((object) => {
+    const holder = object as Mesh;
+    const material = holder.material as (Material & { fog?: boolean }) | undefined;
+    if (!material?.fog) return;
+    if (!isShared(material)) {
+      material.fog = false;
+      return;
+    }
+    const key = `far|${material.uuid}`;
+    let far = shared.get(key) as typeof material | undefined;
+    if (!far) {
+      far = material.clone();
+      far.fog = false;
+      shared.set(key, far);
+    }
+    holder.material = far;
+  });
+}
+
 /** Eliberează memoria unei clădiri care nu mai apare. Materialele comune (`solid`) rămân pentru celelalte. */
 export function disposeBuilding(root: Object3D) {
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     object.geometry.dispose();
     const material = (object.userData.material ?? object.material) as Material;
-    if (![...shared.values()].includes(material)) material.dispose();
+    if (!isShared(material)) material.dispose();
   });
 }
 
@@ -175,7 +199,7 @@ export function still(group: Group, ...meshes: Mesh[]) {
 }
 
 /** Materialul comun al pieselor cu multe culori: culoarea stă în vârfuri. */
-const MOSAIC = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
+export const MOSAIC = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
 shared.set('mosaic', MOSAIC);
 
 /**
@@ -183,6 +207,15 @@ shared.set('mosaic', MOSAIC);
  * bucată, deci se desenează dintr-o dată, oricâte culori ar avea.
  */
 export function mosaic(parent: Group, y: number, ...meshes: Mesh[]): Group {
+  const group = new Group();
+  group.position.y = y;
+  group.add(new Mesh(tinted(meshes), MOSAIC));
+  parent.add(group);
+  return group;
+}
+
+/** Mai multe piese `solid`, lipite într-o singură geometrie care le ține culorile în vârfuri. */
+export function tinted(meshes: readonly Mesh[]): BufferGeometry {
   const list = meshes.map((mesh) => {
     mesh.updateMatrix();
     const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
@@ -193,11 +226,7 @@ export function mosaic(parent: Group, y: number, ...meshes: Mesh[]): Group {
     for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
     return geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   });
-  const group = new Group();
-  group.position.y = y;
-  group.add(new Mesh(mergeGeometries(list), MOSAIC));
-  parent.add(group);
-  return group;
+  return mergeGeometries(list);
 }
 
 /** Un grup de piese care se mișcă împreună, în jurul unui punct. */

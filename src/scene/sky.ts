@@ -215,7 +215,7 @@ export class Sky {
   }
 
   /** Locul de pe cer: un punct al ecranului de la pornire, rotit pe orizont cu `turn` grade. */
-  private place([x, y]: readonly [number, number], distance: number, turn = 0) {
+  place([x, y]: readonly [number, number], distance: number, turn = 0) {
     const direction = this.direction(x, y);
     if (turn) direction.applyAxisAngle(UP, (turn * Math.PI) / 180);
     return direction.multiplyScalar(distance).add(this.from);

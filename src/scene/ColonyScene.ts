@@ -55,14 +55,17 @@ import {
   type Tasks,
   type UnitId,
 } from '../game/engine';
+import { canLight } from '../game/city';
 import { isBloomOpen } from '../game/worldTree';
 import type { Decimal } from '../game/numbers';
 import { LIGHT } from '../ui/factories';
 import { ANTENNA_TILE, meteoriteSpots, PORTAL, TILES, WORLD, type Point, type Rect } from '../ui/mapLayout';
 import type { Box } from '../ui/placement';
-import { meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from '../ui/targets';
+import { CITY_ID, lotOfTarget, meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from '../ui/targets';
 import { flatAt, frameAt, heightAt, raySphere, surfacePoint, toFlat, type Flat } from './asteroid';
 import { clamp, forwardFlat, leadDistance, lens, mixPose, poseCamera, type FlatBounds, type Pose } from './cameraRig';
+import { City } from './city';
+import { CITY_AZIMUTH, CITY_POINT, CITY_REACH, CITY_SPOT } from './city/layout';
 import { beamBetween, blobShadow, Flows, MeteoriteField, Portal, pulse, type FlowChips } from './effects';
 import { Crew } from './crew';
 import { detachWebGL2Prototype } from './glCompat';
@@ -70,6 +73,7 @@ import { buildModel, setDormant, type UnitModel } from './models';
 import { JobQueue, type Job } from './jobs';
 import { disposeBuilding } from './parts';
 import { Props } from './props';
+import { Scenery } from './scenery';
 import { lookOf } from './sectors';
 import { Sky } from './sky';
 import { surfaceSize } from './surface';
@@ -86,7 +90,7 @@ export interface ViewSettings {
 }
 
 export interface SceneEvents {
-  /** O atingere pe o țintă (unitate, meteorit, portal), cu dreptunghiul ei pe ecran (față de hartă). */
+  /** O atingere pe o țintă (unitate, meteorit, portal, oraș), cu dreptunghiul ei pe ecran (față de hartă). */
   onSelect: (target: TargetId, rect: Box) => void;
   /** O atingere pe sol, în afara țintelor. */
   onTapEmpty: () => void;
@@ -100,7 +104,7 @@ export interface SceneEvents {
  */
 export interface SceneOverlay extends FlowChips {
   /**
-   * Etichetele (câte trei numere pe unitate, în ordinea din UNITS: x, y = mijlocul marginii de jos, opacitatea)
+   * Etichetele (câte trei numere: x, y = mijlocul marginii de jos, opacitatea; întâi unitățile, în ordinea din UNITS, apoi orașul)
    * și valorile de pe conducte (câte trei pe loc: x, y, opacitatea). În puncte, față de colțul hărții.
    */
   frame(labels: readonly number[], flows: readonly number[]): void;
@@ -131,11 +135,21 @@ const PORTAL_DIVE = 4;
 const FOCUS_MS = 300;
 const VIEW_MS = 450;
 const ROTATE_MS = 380;
+/** Privirea spre oraș: cât ține zborul, înclinarea și cât acoperă panoul lui din josul hărții (puncte). */
+const CITY_MS = 800;
+const CITY_TILT = 26;
+const CITY_PANEL = 175;
+/** Cât se întinde orașul pe ecran, în sus și în jos față de mijlocul dealului, privit cu înclinarea asta (unități). */
+const CITY_ABOVE = 4.5;
+const CITY_BELOW = 1.5;
 /** Cât se rotește asteroidul (grade) la fiecare punct de tragere pe cer și cât se înclină camera liberă la tragerea cu două degete. */
 const TURN_PER_PX = 0.35;
 const TILT_PER_PX = 0.22;
 /** Câte milisecunde pe cadru primesc texturile care se calculează în fundal. */
 const JOB_BUDGET_MS = 8;
+
+/** Câte etichete sunt: ale unităților și a orașului, ultima. */
+export const LABEL_COUNT = UNITS.length + 1;
 
 interface UnitView {
   unit: UnitId;
@@ -178,12 +192,15 @@ function* modelsJob(views: readonly UnitView[], sector: number): Job<Map<UnitId,
   return units;
 }
 
-/** Camera nu pleacă de deasupra hărții: punctul privit rămâne în solul din jurul coloniei. */
+/** Ce poartă o etichetă: unitățile și orașul. */
+export type LabelId = UnitId | typeof CITY_ID;
+
+/** Camera nu pleacă de deasupra hărții: punctul privit rămâne în solul din jurul coloniei, până la oraș. */
 const PAN_MARGIN = 150;
 const BOUNDS: FlatBounds = (() => {
   const a = toFlat([PAN_MARGIN, PAN_MARGIN]);
   const b = toFlat([WORLD.width - PAN_MARGIN, WORLD.height - PAN_MARGIN]);
-  return { minU: a.u, maxU: b.u, minV: a.v, maxV: b.v };
+  return { minU: a.u, maxU: Math.max(b.u, CITY_SPOT.u), minV: Math.min(a.v, CITY_SPOT.v), maxV: b.v };
 })();
 
 /** Prima privire: nucleul și primele fabrici. */
@@ -244,6 +261,12 @@ export class ColonyScene {
   private readonly sun = new DirectionalLight();
   private readonly sky: Sky;
   private readonly props = new Props();
+  /** Fundalul viu: scenele de la orizont, ce trece pe cer și ce zboară prin aer. */
+  private readonly scenery: Scenery;
+  /** Orașul din spatele coloniei. */
+  private readonly city: City;
+  /** Orașul altei lumi, arătat cât jucătorul răsfoiește orașele vechi; null = al sectorului de acum. */
+  private otherCity: number | null = null;
   /** Agenții: roboțeii de lângă clădiri. */
   private readonly crew: Crew;
   private readonly rockMaterial: MeshLambertMaterial;
@@ -279,10 +302,10 @@ export class ColonyScene {
   private bufferWidth = 0;
   private bufferHeight = 0;
   /** Mărimea fiecărei etichete (din `onLayout`), pentru suprapuneri și atingeri. */
-  private readonly labelSizes = new Map<UnitId, { w: number; h: number }>();
+  private readonly labelSizes = new Map<LabelId, { w: number; h: number }>();
   /** Unde stă acum fiecare etichetă pe ecran (marginea de jos, la mijloc) și dacă se vede. */
-  private readonly labelData = new Array<number>(UNITS.length * 3).fill(0);
-  private readonly sentLabels = new Array<number>(UNITS.length * 3).fill(-1);
+  private readonly labelData = new Array<number>(LABEL_COUNT * 3).fill(0);
+  private readonly sentLabels = new Array<number>(LABEL_COUNT * 3).fill(-1);
   private readonly sentFlows = new Array<number>(0);
   private far: boolean | null = null;
 
@@ -330,12 +353,16 @@ export class ColonyScene {
     this.portal = new Portal(FACING);
     this.scene.add(this.portal.group);
 
+    this.city = new City(this.jobs);
+    this.scene.add(this.city.group);
+
     this.applyPose();
     // Cerul se așază față de privirea de la pornire: planetele stau deasupra orizontului pe care îl vede ea.
     const start = this.camera.clone();
     const direction = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(start).sub(start.position).normalize();
     this.sky = new Sky(this.jobs, direction, start.position, PixelRatio.get());
-    this.scene.add(this.sky.group);
+    this.scenery = new Scenery(this.jobs, (at, distance, turn) => this.sky.place(at, distance, turn), start.position);
+    this.scene.add(this.sky.group, this.scenery.group);
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -429,6 +456,7 @@ export class ColonyScene {
     this.sun.intensity = look.light.sunPower;
     this.rockMaterial.color.set(look.rock);
     this.sky.use(sector);
+    this.scenery.use(sector);
     this.props.use(sector, meteorites);
     this.useModels(sector);
     this.crew.use(sector);
@@ -480,9 +508,9 @@ export class ColonyScene {
     if (![...this.grounds.values()].includes(old)) old.dispose();
   }
 
-  /** Mărimea etichetei unei unități, în puncte (0 dacă eticheta nu se vede). */
-  setLabelSize(unit: UnitId, width: number, height: number) {
-    this.labelSizes.set(unit, { w: width, h: height });
+  /** Mărimea unei etichete, în puncte (0 dacă eticheta nu se vede). */
+  setLabelSize(label: LabelId, width: number, height: number) {
+    this.labelSizes.set(label, { w: width, h: height });
   }
 
   /** O valoare a ajuns în nucleu: nucleul tresare scurt. */
@@ -557,8 +585,16 @@ export class ColonyScene {
       for (const index of state.harvested) if (!before.harvested.includes(index)) this.meteorites.harvest(index, time);
     }
 
+    this.city.set(this.otherCity ?? state.sector, state, before ? time : null);
+
     if (isPortalOpen(state)) this.portal.open(time, before !== null && !isPortalOpen(before));
     else this.portal.close();
+  }
+
+  /** Pune pe deal orașul altei lumi; null = al sectorului de acum. */
+  showCity(city: number | null) {
+    this.otherCity = city;
+    if (this.state) this.city.set(city ?? this.state.sector, this.state, null);
   }
 
   onTasks(tasks: Tasks, earned: Decimal, state: GameState) {
@@ -622,6 +658,8 @@ export class ColonyScene {
     this.portal.update(time);
     this.crew.update(time);
     this.sky.update(time);
+    this.city.update(time, this.camera.position, { ready: (id) => state !== null && canLight(state, id), selected: this.selected && lotOfTarget(this.selected) });
+    this.scenery.update(time, { camera: this.camera.position, focus: this.pose, turn: CAMERA_YAW_DEG - this.pose.azimuth, distance: this.pose.distance });
     this.pebbles.visible = this.pose.distance < 20;
     this.flows.update(now, this.camera, this.width, this.height, frameAt(this.pose.u, this.pose.v).up);
     if (this.pose.distance > LABELS_UNTIL) for (let i = 2; i < this.flows.positions.length; i += 3) this.flows.positions[i] = 0;
@@ -648,28 +686,32 @@ export class ColonyScene {
       this.overlay.setFar(far);
     }
     const point = new Vector3();
-    const shown: { view: UnitView; x: number; y: number; depth: number }[] = [];
-    for (const view of this.units.values()) {
-      const at = view.index * 3;
-      point.copy(view.anchor).project(this.camera);
+    const shown: { id: LabelId; at: number; x: number; y: number; depth: number }[] = [];
+    const labels = [...this.units.values()].map(({ unit, index, anchor }): { id: LabelId; index: number; anchor: Vector3 } => ({ id: unit, index, anchor }));
+    labels.push({ id: CITY_ID, index: UNITS.length, anchor: this.city.anchor });
+    for (const { id, index, anchor } of labels) {
+      const at = index * 3;
+      point.copy(anchor).project(this.camera);
       const visible = point.z < 1 && point.x > -1.3 && point.x < 1.3 && point.y > -1.3 && point.y < 1.3;
       const x = ((point.x + 1) / 2) * this.width;
-      const y = ((1 - point.y) / 2) * this.height;
+      let y = ((1 - point.y) / 2) * this.height;
+      // Orașul e înalt și departe: eticheta lui rămâne întreagă sub marginea de sus a hărții.
+      if (id === CITY_ID && y > 0) y = Math.max(y, (this.labelSizes.get(id)?.h ?? 28) + 6);
       this.labelData[at] = x;
       this.labelData[at + 1] = y;
       this.labelData[at + 2] = 0;
-      if (visible && this.pose.distance <= LABELS_UNTIL) shown.push({ view, x, y, depth: this.selected === view.unit ? -Infinity : point.z });
+      if (visible && this.pose.distance <= LABELS_UNTIL) shown.push({ id, at, x, y, depth: this.selected === id ? -Infinity : point.z });
     }
     shown.sort((a, b) => a.depth - b.depth);
     const placed: { l: number; t: number; r: number; b: number }[] = [];
-    for (const { view, x, y } of shown) {
-      const size = this.labelSizes.get(view.unit) ?? { w: 96, h: 28 };
+    for (const { id, at, x, y } of shown) {
+      const size = this.labelSizes.get(id) ?? { w: 96, h: 28 };
       if (size.w === 0) continue;
       const box = { l: x - size.w / 2, t: y - size.h, r: x + size.w / 2, b: y };
       const overlaps = placed.some((o) => box.l < o.r - 3 && box.r > o.l + 3 && box.t < o.b - 3 && box.b > o.t + 3);
       if (overlaps) continue;
       placed.push(box);
-      this.labelData[view.index * 3 + 2] = 1;
+      this.labelData[at + 2] = 1;
     }
   }
 
@@ -797,6 +839,7 @@ export class ColonyScene {
   /** Locul unei ținte pe hartă (pixeli). */
   private pointOf(target: TargetId): Point | null {
     if (target === PORTAL_ID) return PORTAL;
+    if (target === CITY_ID || lotOfTarget(target) !== null) return CITY_POINT;
     const index = meteoriteIndex(target);
     if (index !== null) return this.meteorites.slot(index)?.point ?? null;
     const view = this.units.get(target as UnitId);
@@ -815,6 +858,18 @@ export class ColonyScene {
     await this.animateTo({ ...pose, u: u + f.u * lead, v: v + f.v * lead }, FOCUS_MS);
     this.applyPose();
     return this.screenRect(target);
+  }
+
+  /** Camera zboară spre oraș, cât să încapă tot dealul, și pe lățime, și pe înălțime, deasupra panoului lui. */
+  async focusCity(): Promise<void> {
+    const half = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+    const free = clamp(1 - CITY_PANEL / this.height, 0.35, 1);
+    const distance = Math.max(CITY_REACH / (half * this.camera.aspect), (CITY_ABOVE + CITY_BELOW) / 2 / (half * free));
+    // Mijlocul orașului vine la mijlocul locului liber: privirea coboară dacă panoul acoperă mult.
+    const lower = (1 - free) * half * distance - (CITY_ABOVE - CITY_BELOW) / 2;
+    const back = lower / Math.sin((CITY_TILT * Math.PI) / 180);
+    const f = forwardFlat(CITY_AZIMUTH);
+    await this.animateTo({ u: CITY_SPOT.u - f.u * back, v: CITY_SPOT.v - f.v * back, distance, elevation: CITY_TILT, azimuth: CITY_AZIMUTH }, CITY_MS);
   }
 
   /** Camera intră în vârtejul portalului (prima jumătate a trecerii în sectorul următor). */
@@ -850,25 +905,26 @@ export class ColonyScene {
   }
 
   /** Eticheta de sub un punct al ecranului, dacă se vede (și etichetele se pot atinge, ca și clădirile). */
-  private labelAt(x: number, y: number): UnitId | null {
-    for (const view of this.units.values()) {
-      const at = view.index * 3;
+  private labelAt(x: number, y: number): LabelId | null {
+    for (let i = 0; i < LABEL_COUNT; i++) {
+      const at = i * 3;
       if (this.labelData[at + 2] < 0.5) continue;
-      const size = this.labelSizes.get(view.unit);
+      const id: LabelId = UNITS[i] ?? CITY_ID;
+      const size = this.labelSizes.get(id);
       if (!size || size.w === 0) continue;
       const lx = this.labelData[at];
       const ly = this.labelData[at + 1];
-      if (x >= lx - size.w / 2 && x <= lx + size.w / 2 && y >= ly - size.h && y <= ly) return view.unit;
+      if (x >= lx - size.w / 2 && x <= lx + size.w / 2 && y >= ly - size.h && y <= ly) return id;
     }
     return null;
   }
 
-  /** Ce țintă e sub un punct al ecranului: o etichetă, o clădire, un meteorit sau portalul. */
+  /** Ce țintă e sub un punct al ecranului: o etichetă, o clădire, un meteorit, portalul sau o bucată din oraș. */
   targetAt(x: number, y: number): TargetId | null {
     const label = this.labelAt(x, y);
     if (label) return label;
     this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
-    const candidates: Object3D[] = [...[...this.units.values()].map((view) => view.proxy), this.meteorites.hits];
+    const candidates: Object3D[] = [...[...this.units.values()].map((view) => view.proxy), this.meteorites.hits, ...this.city.hits];
     if (this.portal.isOpen) candidates.push(this.portal.hit);
     const hit = this.raycaster.intersectObjects(candidates, false)[0];
     if (!hit) return null;
@@ -883,7 +939,9 @@ export class ColonyScene {
   screenRect(target: TargetId): Box | null {
     let box: Box3 | null = null;
     const index = meteoriteIndex(target);
+    const lot = lotOfTarget(target);
     if (target === PORTAL_ID) box = new Box3().setFromObject(this.portal.hit, false);
+    else if (target === CITY_ID || lot !== null) box = new Box3().setFromObject((lot !== null && this.city.proxyOf(lot)) || this.city.group, false);
     else if (index !== null) {
       const slot = this.meteorites.slot(index);
       if (!slot) return null;
