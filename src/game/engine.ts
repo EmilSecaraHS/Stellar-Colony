@@ -1,5 +1,6 @@
 import {
   BLOOM_SECONDS,
+  CACHE_SECONDS,
   CORE,
   FACTORIES,
   LEVEL_GROWTH,
@@ -22,8 +23,10 @@ import {
   type Owner,
 } from '../data/balance';
 import { LEVELS, type Talent } from '../data/config';
+import { canLight, cityBonus, cityOf, lotCost } from './city';
 import { gatherStarlight, genesisBoost, isRingDone, starlightRate } from './genesis';
 import { Decimal } from './numbers';
+import { canDiscover, mapBonus, placeCost, placeOf, zoneOf } from './starMap';
 import { gatherSap, growBloom, isPartDone, isTreeOpen, sapRate, treeBoost } from './worldTree';
 
 export const OWNERS: readonly Owner[] = [...FACTORIES.map((factory) => factory.id), CORE.id];
@@ -60,6 +63,10 @@ export interface GameState {
   agents: Partial<Record<Owner, boolean>>;
   /** Meteoriții culeși în sectorul curent, după locul lor pe hartă (0 … numărul lor − 1). */
   harvested: number[];
+  /** Locurile descoperite pe Star Map, cu numărul lor de pe toată harta (vezi starMap.ts). Rămân pentru totdeauna. */
+  found: number[];
+  /** Bucățile aprinse din orașe, cu numărul lor din toate orașele (vezi city.ts). Rămân pentru totdeauna. */
+  lots: number[];
   /** Starlight: moneda Genesis Engine, trimisă de lumile terminate (vezi genesis.ts). */
   starlight: Decimal;
   /** Nivelul avanpostului de pe fiecare lume terminată, după sector; unul care lipsește e la nivelul 1. */
@@ -105,6 +112,8 @@ export function createInitialState(): GameState {
     antenna: false,
     agents: {},
     harvested: [],
+    found: [],
+    lots: [],
     starlight: ZERO,
     outposts: [],
     segments: 0,
@@ -169,7 +178,7 @@ export const multiplierOf = (s: GameState, owner: Owner) => product(MULTIPLIERS,
 export const speedOf = (s: GameState, owner: Owner) =>
   starSpeed(s.levels[owner]) * (isCore(owner) ? 1 : product(SPEEDS, s.speeds[owner]));
 export const revenueMultiplier = (s: GameState) => product(REVENUES, s.revenue);
-export const storageMultiplier = (s: GameState) => product(STORAGES, s.storage);
+export const storageMultiplier = (s: GameState) => product(STORAGES, s.storage) * mapBonus(s).storage;
 
 /** Secunde pe ciclu; la nucleu, intervalul la care eliberează un lot din depozit. */
 export function taskTime(s: GameState, owner: Owner): number {
@@ -180,7 +189,7 @@ export function taskTime(s: GameState, owner: Owner): number {
 export function perTask(s: GameState, owner: Owner): Decimal {
   const level = s.levels[owner];
   if (level === 0) return ZERO;
-  const boost = starOutput(level) * multiplierOf(s, owner) * sectorBoost(s) * genesisBoost(s) * treeBoost(s) * PACE;
+  const boost = starOutput(level) * multiplierOf(s, owner) * sectorBoost(s) * genesisBoost(s) * treeBoost(s) * mapBonus(s).output * cityBonus(s).output * PACE;
   if (isCore(owner)) return Decimal.pow(CORE.levelGrowth, level - 1).times(CORE.rate * CORE.interval * boost);
   const factory = findFactory(owner);
   return new Decimal((factory.unlockCost / factory.payback) * factory.cycle).times(level * boost);
@@ -355,11 +364,11 @@ export function buildAntenna(s: GameState): GameState {
 /** Câți meteoriți are sectorul curent. */
 export const meteoriteCount = (s: GameState) => levelOf(s.sector).meteorites.count;
 
-/** Prețul următorului meteorit (fiecare costă mai mult decât cel dinainte); null dacă nu se poate culege niciunul. */
+/** Prețul următorului meteorit (fiecare costă mai mult decât cel dinainte, iar Star Map îi ieftinește); null dacă nu se poate culege niciunul. */
 export function meteoriteCost(s: GameState): Decimal | null {
   const { count, firstCost, growth } = levelOf(s.sector).meteorites;
   if (!s.antenna || s.harvested.length >= count) return null;
-  return ceilPrice(Decimal.pow(growth, s.harvested.length).times(firstCost));
+  return ceilPrice(Decimal.pow(growth, s.harvested.length).times(firstCost * mapBonus(s).meteorites));
 }
 
 export const canHarvest = (s: GameState) => {
@@ -378,6 +387,31 @@ export function harvest(s: GameState, index: number): GameState {
   if (cost === null || s.energy.lt(cost)) return s;
   if (!Number.isInteger(index) || index < 0 || index >= meteoriteCount(s) || s.harvested.includes(index)) return s;
   return { ...s, energy: s.energy.minus(cost), harvested: [...s.harvested, index], starlight: s.starlight.plus(meteoriteStarlight(s)), sap: s.sap.plus(meteoriteSap(s)) };
+}
+
+/**
+ * Descoperă un loc de pe Star Map. O rezervă aduce pe loc producția din CACHE_SECONDS: energie și, în sezonul lor,
+ * Starlight sau sevă. Întoarce aceeași stare dacă nu se poate.
+ */
+export function discover(s: GameState, id: number): GameState {
+  const cost = canDiscover(s, id) ? placeCost(s, zoneOf(id)) : null;
+  if (cost === null) return s;
+  const after = { ...s, energy: s.energy.minus(cost), found: [...s.found, id] };
+  if (placeOf(id).reward !== 'cache') return after;
+  const energy = income(after).times(CACHE_SECONDS);
+  return {
+    ...after,
+    energy: after.energy.plus(energy),
+    totalEarned: after.totalEarned.plus(energy),
+    starlight: after.starlight.plus(starlightRate(after) * CACHE_SECONDS),
+    sap: after.sap.plus(sapRate(after) * CACHE_SECONDS),
+  };
+}
+
+/** Aprinde o bucată dintr-un oraș. Întoarce aceeași stare dacă nu se poate. */
+export function lightLot(s: GameState, id: number): GameState {
+  const cost = canLight(s, id) ? lotCost(s, cityOf(id)) : null;
+  return cost === null ? s : { ...s, energy: s.energy.minus(cost), lots: [...s.lots, id] };
 }
 
 /** Antena e construită și toți meteoriții sunt culeși. */

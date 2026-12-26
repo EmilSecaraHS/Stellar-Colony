@@ -11,13 +11,15 @@ import {
   type GameState,
   type UnitId,
 } from './engine';
+import { LOT_COUNT } from './city';
 import { SEGMENTS } from './genesis';
 import { Decimal } from './numbers';
+import { PLACE_COUNT } from './starMap';
 import { SHOOTS, TALENTS } from './worldTree';
 
 /**
  * Versiunea 4: colonia, cu unitățile încă nedeschise (punctul roșu), Antena și meteoriții. O salvare din versiunea 3
- * se citește mai departe, cu valorile noi completate; la fel una fără Genesis Engine sau fără Copacul-lume. Versiunile 1 și 2 erau pădurea.
+ * se citește mai departe, cu valorile noi completate; la fel una fără Genesis Engine, fără Copacul-lume, fără Star Map sau fără orașe. Versiunile 1 și 2 erau pădurea.
  */
 export const SAVE_VERSION = 4;
 /** Cea mai veche versiune care se mai poate citi. */
@@ -51,6 +53,8 @@ export function serializeSave({ state, savedAt }: SaveData): string {
       antenna: state.antenna,
       agents: state.agents,
       harvested: state.harvested,
+      found: state.found,
+      lots: state.lots,
       starlight: state.starlight.toString(),
       outposts: state.outposts,
       segments: state.segments,
@@ -159,6 +163,24 @@ function parseHarvested(value: unknown, state: GameState): number[] {
   return list;
 }
 
+/** Locurile descoperite pe Star Map: diferite, din toată harta; o salvare de dinaintea ei nu are niciunul. */
+function parseFound(value: unknown): number[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error('listă invalidă');
+  const list = value.map((item) => parseCount(item, 0, PLACE_COUNT - 1));
+  if (new Set(list).size !== list.length) throw new Error('locuri invalide');
+  return list;
+}
+
+/** Bucățile aprinse din orașe: diferite, din toate orașele; o salvare de dinaintea lor nu are niciuna. */
+function parseLots(value: unknown): number[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error('listă invalidă');
+  const list = value.map((item) => parseCount(item, 0, LOT_COUNT - 1));
+  if (new Set(list).size !== list.length) throw new Error('cartiere invalide');
+  return list;
+}
+
 /** Nivelurile avanposturilor, câte unul pe lume; o salvare de dinaintea lor nu are niciunul. */
 function parseOutposts(value: unknown): number[] {
   if (value === undefined) return [];
@@ -194,6 +216,8 @@ export function parseSave(raw: string): SaveData {
     storage: parseCount(state.storage, 0, STORAGES.length),
     revenue: parseCount(state.revenue, 0, REVENUES.length),
     sector: 'sector' in state ? parseCount(state.sector, 0, LEVELS.length - 1) : 0,
+    found: parseFound(state.found),
+    lots: parseLots(state.lots),
     starlight: 'starlight' in state ? parseAmount(state.starlight) : initial.starlight,
     outposts: parseOutposts(state.outposts),
     segments: 'segments' in state ? parseCount(state.segments, 0, SEGMENTS) : 0,

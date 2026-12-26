@@ -11,7 +11,10 @@
 // Pe planetele vii, amândoi antrenează agentul care scurtează cel mai mult ce a rămas din sector și cresc lăstarii
 // imediat ce ajunge seva. Talentele rămân cele de pornire. Jucătorul optim atinge floarea de aur când se deschide; cel
 // relaxat o lasă agenților.
-// Variabile: SIM_MINUTES (implicit 700), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0),
+// Star Map: amândoi descoperă locul cel mai ieftin când costă cel mult MAP_SECONDS secunde de venit; altfel îl lasă
+// pentru mai târziu, când producția a crescut.
+// Orașul: amândoi aprind următoarea bucată când costă cel mult CITY_SECONDS secunde de venit.
+// Variabile: SIM_CITY (secunde de venit pentru o bucată din oraș; 0 = fără oraș, implicit 90), SIM_MAP (secunde de venit pentru un loc; 0 = fără hartă, implicit 180), SIM_MINUTES (implicit 700), SIM_STEP (secunde, implicit 1), IMPULSE_SECONDS (implicit 0),
 // SIM_SECTOR (de la 1; începe acolo, cu toate clădirile la maximum: util la reglarea prețurilor unui sezon) și
 // SIM_TALENTS (toți agenții cu același talent: speed, output sau luck).
 import { expect, it } from 'vitest';
@@ -24,6 +27,7 @@ import {
   METEORITE_STARLIGHT_SECONDS,
   MULTIPLIERS,
   PACE,
+  PLACES_PER_ZONE,
   REVENUES,
   SEGMENT_COST,
   SEGMENT_GROWTH,
@@ -39,6 +43,7 @@ import {
 import { LEVEL1_TARGET_MINUTES, LEVELS, type Talent } from '../src/data/config';
 import { score } from '../src/game/advisor';
 import { hireAgent, isHired, isWorking, runAgents } from '../src/game/agents';
+import { lotCost, nextLot } from '../src/game/city';
 import {
   antennaCost,
   buildAntenna,
@@ -46,6 +51,7 @@ import {
   buyPerk,
   costFor,
   createInitialState,
+  discover,
   harvest,
   hasNextSector,
   income,
@@ -54,6 +60,7 @@ import {
   isCore,
   isSectorComplete,
   levelCost,
+  lightLot,
   meteoriteCost,
   meteoriteCount,
   nextMilestone,
@@ -68,6 +75,7 @@ import {
 } from '../src/game/engine';
 import { bestOutpost, canForge, forgeSegment, isGenesisOpen, isRingDone, outpostCost, ringsAt, starlightRate, upgradeOutpost } from '../src/game/genesis';
 import type { Decimal } from '../src/game/numbers';
+import { openZones, placeCost, placeId } from '../src/game/starMap';
 import { bloomSeconds, canGrow, crewOf, growShoot, isBloomOpen, isTreeOpen, partsAt, pickBloom, sapRate, trainAgent, trainCost, trainingOf, treeBoost } from '../src/game/worldTree';
 import { formatAmount } from '../src/ui/format';
 
@@ -75,6 +83,8 @@ const MINUTES = Number(process.env.SIM_MINUTES ?? 700);
 const DT = Number(process.env.SIM_STEP ?? 1);
 const IMPULSE_SECONDS = Number(process.env.IMPULSE_SECONDS ?? 0);
 const FIRST_SECTOR = Number(process.env.SIM_SECTOR ?? 1) - 1;
+const MAP_SECONDS = Number(process.env.SIM_MAP ?? 180);
+const CITY_SECONDS = Number(process.env.SIM_CITY ?? 90);
 const ONE_TALENT = process.env.SIM_TALENTS as Talent | undefined;
 /** Jucătorul relaxat: la câte secunde se uită pe joc și câte niveluri cumpără dintr-o apăsare lungă, cât clădirea nu are agent. */
 const GLANCE_SECONDS = 10;
@@ -147,6 +157,31 @@ function objective(state: GameState): Option | null {
   if (cost === null) return null;
   const index = state.harvested.length;
   return { cost, buy: (s) => harvest(s, index), label: `meteoritul ${index + 1}` };
+}
+
+/** Star Map: cel mai ieftin loc ascuns, dacă nu costă mai mult de MAP_SECONDS secunde de venit; altfel null. */
+function placeOption(state: GameState): Option | null {
+  let best: { zone: number; cost: Decimal } | null = null;
+  for (let zone = 0; zone < openZones(state); zone++) {
+    const cost = placeCost(state, zone);
+    if (cost !== null && (!best || cost.lt(best.cost))) best = { zone, cost };
+  }
+  if (!best || best.cost.toNumber() > MAP_SECONDS * income(state).toNumber()) return null;
+  const { zone, cost } = best;
+  const id = Array.from({ length: PLACES_PER_ZONE }, (_, slot) => placeId(zone, slot)).find((item) => !state.found.includes(item))!;
+  return { cost, buy: (s) => discover(s, id), label: `locul ${id}` };
+}
+
+/** Orașul: bucata cea mai ieftină dintr-un oraș deschis, dacă nu costă mai mult de CITY_SECONDS secunde de venit; altfel null. */
+function lotOption(state: GameState): Option | null {
+  let best: { city: number; cost: Decimal } | null = null;
+  for (let city = 0; city <= state.sector; city++) {
+    const cost = lotCost(state, city);
+    if (cost !== null && (!best || cost.lt(best.cost))) best = { city, cost };
+  }
+  if (!best || best.cost.toNumber() > CITY_SECONDS * income(state).toNumber()) return null;
+  const id = nextLot(state, best.city)!;
+  return { cost: best.cost, buy: (s) => lightLot(s, id), label: `cartierul ${id}` };
 }
 
 /** Cât mai costă tot ce a rămas din sector (Antena și meteoriții). */
@@ -279,15 +314,18 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
         continue;
       }
       const best = choose(state);
-      const goal = outpostOption(state) ?? trainOption(state, true) ?? objective(state);
+      const extra = lotOption(state) ?? placeOption(state);
+      const goal = extra ?? outpostOption(state) ?? trainOption(state, true) ?? objective(state);
       const rate = Math.max(income(state).toNumber(), 1e-9);
       // Un upgrade merită doar dacă se amortizează înainte ca jucătorul să strângă tot ce a rămas din sector.
-      const saving = goal !== null && (!best || best.score > remaining(state) / rate || (IMPULSE_SECONDS > 0 && state.energy.gte(goal.cost)));
+      // O bucată din oraș e mărunțiș: se cumpără de cum ajung banii, fără să oprească upgrade-urile.
+      const small = extra !== null && state.energy.gte(extra.cost);
+      const saving = goal !== null && (small || !best || best.score > remaining(state) / rate || (IMPULSE_SECONDS > 0 && state.energy.gte(goal.cost)));
       const pick = saving ? goal : best;
       if (!pick || state.energy.lt(pick.cost)) break;
       state = pick.buy(state);
       purchases.push(t);
-      if (pick.label.startsWith('deblocare') || (pick === goal && !/^(avanpost|antrenament)/.test(pick.label))) {
+      if (pick.label.startsWith('deblocare') || (pick === goal && !/^(avanpost|antrenament|locul|cartierul)/.test(pick.label))) {
         lines.push(`${time(t)}  ${pick.label}   (venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)})`);
       }
     }
@@ -297,7 +335,7 @@ it(`simulare: nivelurile, jucător ${IMPULSE_SECONDS > 0 ? 'grăbit' : 'care cum
       const previous = levelTimes.length > 1 ? levelTimes[levelTimes.length - 2] : 0;
       const parts = isTreeOpen(state) ? `agenții: ${OWNERS.map((owner) => trainingOf(state, owner)).join(' ')}` : OWNERS.map((owner) => `${SHORT[owner]} ${state.levels[owner]}`).join(' · ');
       lines.push(
-        `${time(t)}  === nivelul ${FIRST_SECTOR + levelTimes.length} complet (+${time(t - previous)}): venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)} | ${parts}`,
+        `${time(t)}  === nivelul ${FIRST_SECTOR + levelTimes.length} complet (+${time(t - previous)}): venit ${formatAmount(income(state))}/s, total ${formatAmount(state.totalEarned)} | harta ${state.found.length} · oraș ${state.lots.length} | ${parts}`,
       );
       if (levelTimes.length === 1) {
         level1 = t;
@@ -395,7 +433,7 @@ it('simulare: nivelurile, jucător relaxat, cu agenți', () => {
         pass(growShoot(state));
         continue;
       }
-      const goal = saving ? null : (outpostOption(state) ?? trainOption(state, false) ?? objective(state));
+      const goal = saving ? null : (lotOption(state) ?? placeOption(state) ?? outpostOption(state) ?? trainOption(state, false) ?? objective(state));
       if (!goal || state.energy.lt(goal.cost)) break;
       pass(goal.buy(state), goal.label === 'Antena' ? goal.label : undefined);
     }

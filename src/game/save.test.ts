@@ -94,6 +94,15 @@ describe('formatul salvării', () => {
     expect(old.segments).toBe(0);
   });
 
+  it('păstrează orașele; o salvare de dinaintea lor nu are nicio bucată', () => {
+    const state: GameState = { ...sample(), lots: [0, 7, 23, 24] };
+    const raw = serializeSave({ state, savedAt: START });
+    expect(parseSave(raw).state.lots).toEqual([0, 7, 23, 24]);
+    const data = JSON.parse(raw);
+    delete data.state.lots;
+    expect(parseSave(JSON.stringify(data)).state.lots).toEqual([]);
+  });
+
   it('păstrează Copacul-lume; o salvare de dinaintea lui pornește de la zero', () => {
     const state: GameState = {
       ...sample(),
@@ -134,6 +143,8 @@ describe('formatul salvării', () => {
     ['același meteorit de două ori', withState({ antenna: true, harvested: [2, 2] })],
     ['meteorit inexistent', withState({ antenna: true, harvested: [99] })],
     ['antenă care nu e da/nu', withState({ antenna: 'yes' })],
+    ['bucată de oraș de două ori', withState({ lots: [3, 3] })],
+    ['bucată de oraș inexistentă', withState({ lots: [9999] })],
     ['agent la o fabrică blocată', withState({ agents: { f8: true } })],
     ['agent inexistent', withState({ agents: { f99: true } })],
     ['agent care nu e pornit sau oprit', withState({ agents: { f1: 'yes' } })],

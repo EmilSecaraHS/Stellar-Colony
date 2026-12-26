@@ -21,6 +21,8 @@ import { away, createInitialState, harvest, income, isPortalOpen, isSectorComple
 import { genesisBoost, isGenesisOpen, isRingDone, outpostCount, SEGMENTS, starlightRate } from './genesis';
 import { chapterCount, chapterOf } from './missions';
 import { Decimal } from './numbers';
+import { lotId } from './city';
+import { placeId } from './starMap';
 import {
   agentSap,
   bestTrainee,
@@ -230,7 +232,7 @@ describe('Copacul-lume', () => {
 
   it('misiunile fiecărei planete se pot termina', () => {
     TREE_SECTORS.forEach((sector, i) => {
-      const s = colony(sector, { antenna: true, harvested: allMeteorites(sector), shoots: (i + 1) * SHOOTS_PER_PART, training: { f1: TRAIN_MAX_LEVEL, f2: TRAIN_MAX_LEVEL } });
+      const s = colony(sector, { antenna: true, harvested: allMeteorites(sector), shoots: (i + 1) * SHOOTS_PER_PART, training: { f1: TRAIN_MAX_LEVEL, f2: TRAIN_MAX_LEVEL }, found: Array.from({ length: placeId(sector + 1, 0) }, (_, id) => id), lots: Array.from({ length: lotId(sector + 1, 0) }, (_, id) => id) });
       const { done, total } = chapterCount(s, chapterOf(sector));
       expect(done).toBe(total);
       expect(chapterCount(colony(sector, { shoots: i * SHOOTS_PER_PART }), chapterOf(sector)).done).toBeLessThan(total);

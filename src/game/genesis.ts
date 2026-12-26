@@ -17,6 +17,7 @@ import {
 import { SEASONS } from '../data/config';
 import type { GameState } from './engine';
 import { Decimal } from './numbers';
+import { mapBonus } from './starMap';
 
 /** Sectoarele sezonului cu Genesis Engine, în ordine: fiecare construiește un inel. */
 export const GENESIS_SECTORS: readonly number[] = SEASONS.find((season) => season.genesis)?.sectors ?? [];
@@ -40,11 +41,11 @@ export const outpostLevel = (s: Pick<GameState, 'outposts'>, world: number) => s
 export const outpostRate = (world: number, level: number) =>
   OUTPOST_RATE * OUTPOST_WORLD_RATE ** world * level * 2 ** Math.floor(level / OUTPOST_STAR);
 
-/** Starlight pe secundă, de la toate lumile terminate. */
-export function starlightRate(s: Pick<GameState, 'sector' | 'outposts'>): number {
+/** Starlight pe secundă, de la toate lumile terminate, cu bonusul locurilor de pe Star Map. */
+export function starlightRate(s: Pick<GameState, 'sector' | 'outposts' | 'found'>): number {
   let total = 0;
   for (let world = 0; world < outpostCount(s); world++) total += outpostRate(world, outpostLevel(s, world));
-  return total;
+  return total * mapBonus(s).starlight;
 }
 
 /** Prețul nivelului următor al unui avanpost, în Stellar Energy; null dacă nu există sau e la maximum. */

@@ -123,23 +123,23 @@ export interface Level {
  */
 export const LEVELS: readonly Level[] = [
   { name: 'Abandoned Asteroid', checkpoint: 1e23, antennaCost: 3e21, meteorites: { count: 10, firstCost: 5e21, growth: 1.35 } },
-  { name: 'Frost Belt', checkpoint: 3e27, antennaCost: 3e26, meteorites: { count: 12, firstCost: 6e26, growth: 1.3 } },
-  { name: 'Iron Moon', checkpoint: 1e32, antennaCost: 8e29, meteorites: { count: 14, firstCost: 1.6e30, growth: 1.25 } },
-  { name: 'Crimson Nebula', checkpoint: 8e32, antennaCost: 5e32, meteorites: { count: 16, firstCost: 3.3e32, growth: 1.2 } },
-  { name: 'Galactic Rim', checkpoint: 3e34, antennaCost: 1e33, meteorites: { count: 18, firstCost: 5.6e32, growth: 1.2 } },
-  { name: 'Star Nursery', checkpoint: 2e35, antennaCost: 3e33, meteorites: { count: 20, firstCost: 6e32, growth: 1.2 } },
-  { name: 'Time Ruins', checkpoint: 1.1e36, antennaCost: 6e34, meteorites: { count: 22, firstCost: 1.2e34, growth: 1.2 } },
-  { name: 'Song Halls', checkpoint: 1e37, antennaCost: 6e35, meteorites: { count: 24, firstCost: 1.2e35, growth: 1.2 } },
-  { name: 'Prism Heaven', checkpoint: 1e38, antennaCost: 5.5e36, meteorites: { count: 26, firstCost: 1.1e36, growth: 1.2 } },
-  { name: 'The First Light', checkpoint: 1.2e39, antennaCost: 4.5e37, meteorites: { count: 28, firstCost: 9e36, growth: 1.2 } },
-  { name: 'Violet Abyss', checkpoint: 1.4e40, antennaCost: 3e38, meteorites: { count: 30, firstCost: 6e37, growth: 1.2 } },
-  { name: 'Jungle Moon', checkpoint: 6.8e41, antennaCost: 3.5e40, meteorites: { count: 20, firstCost: 1.15e40, growth: 1.2 } },
-  { name: 'Coral Deep', checkpoint: 5e42, antennaCost: 3.6e41, meteorites: { count: 22, firstCost: 1.2e41, growth: 1.2 } },
-  { name: 'Mushroom Hollow', checkpoint: 5e43, antennaCost: 2.7e42, meteorites: { count: 24, firstCost: 9e41, growth: 1.2 } },
-  { name: 'Firefly Marsh', checkpoint: 5e44, antennaCost: 2e43, meteorites: { count: 26, firstCost: 6.6e42, growth: 1.2 } },
-  { name: 'Pollen Storm', checkpoint: 5e45, antennaCost: 1.5e44, meteorites: { count: 28, firstCost: 5e43, growth: 1.2 } },
-  { name: 'Butterfly Vale', checkpoint: 5e46, antennaCost: 8.1e44, meteorites: { count: 30, firstCost: 2.7e44, growth: 1.2 } },
-  { name: 'The Great Tree', checkpoint: 5e47, antennaCost: 3.6e45, meteorites: { count: 32, firstCost: 1.2e45, growth: 1.2 } },
+  { name: 'Frost Belt', checkpoint: 9.5e27, antennaCost: 9.5e26, meteorites: { count: 12, firstCost: 1.9e27, growth: 1.3 } },
+  { name: 'Iron Moon', checkpoint: 4.1e32, antennaCost: 6.3e31, meteorites: { count: 14, firstCost: 1.3e32, growth: 1.25 } },
+  { name: 'Crimson Nebula', checkpoint: 3.2e33, antennaCost: 2e33, meteorites: { count: 16, firstCost: 1.3e33, growth: 1.2 } },
+  { name: 'Galactic Rim', checkpoint: 1.8e35, antennaCost: 6e33, meteorites: { count: 18, firstCost: 3.3e33, growth: 1.2 } },
+  { name: 'Star Nursery', checkpoint: 1.2e36, antennaCost: 1.9e34, meteorites: { count: 20, firstCost: 3.8e33, growth: 1.2 } },
+  { name: 'Time Ruins', checkpoint: 1.6e37, antennaCost: 8.9e35, meteorites: { count: 22, firstCost: 1.7e35, growth: 1.2 } },
+  { name: 'Song Halls', checkpoint: 2.4e38, antennaCost: 1.4e37, meteorites: { count: 24, firstCost: 2.9e36, growth: 1.2 } },
+  { name: 'Prism Heaven', checkpoint: 3.6e39, antennaCost: 2e38, meteorites: { count: 26, firstCost: 4e37, growth: 1.2 } },
+  { name: 'The First Light', checkpoint: 7.1e40, antennaCost: 2.6e39, meteorites: { count: 28, firstCost: 5.4e38, growth: 1.2 } },
+  { name: 'Violet Abyss', checkpoint: 1.6e42, antennaCost: 3.5e40, meteorites: { count: 30, firstCost: 6.9e39, growth: 1.2 } },
+  { name: 'Jungle Moon', checkpoint: 6.8e43, antennaCost: 3.4e42, meteorites: { count: 20, firstCost: 1.2e42, growth: 1.2 } },
+  { name: 'Coral Deep', checkpoint: 9.8e44, antennaCost: 7e43, meteorites: { count: 22, firstCost: 2.3e43, growth: 1.2 } },
+  { name: 'Mushroom Hollow', checkpoint: 1.7e46, antennaCost: 9.2e44, meteorites: { count: 24, firstCost: 3e44, growth: 1.2 } },
+  { name: 'Firefly Marsh', checkpoint: 2.6e47, antennaCost: 1e46, meteorites: { count: 26, firstCost: 3.5e45, growth: 1.2 } },
+  { name: 'Pollen Storm', checkpoint: 4.4e48, antennaCost: 1.3e47, meteorites: { count: 28, firstCost: 4.4e46, growth: 1.2 } },
+  { name: 'Butterfly Vale', checkpoint: 8.8e49, antennaCost: 1.4e48, meteorites: { count: 30, firstCost: 4.9e47, growth: 1.2 } },
+  { name: 'The Great Tree', checkpoint: 2.3e51, antennaCost: 1.6e49, meteorites: { count: 32, firstCost: 5.3e48, growth: 1.2 } },
 ];
 
 export interface Season {
@@ -187,6 +187,10 @@ export type Mission =
   | { kind: 'antenna' }
   /** Culege toți meteoriții sectorului capitolului. */
   | { kind: 'meteorites' }
+  /** Descoperă toate locurile de pe Star Map din zona sectorului capitolului. */
+  | { kind: 'chart' }
+  /** Aprinde tot orașul sectorului capitolului. */
+  | { kind: 'city' }
   /** Termină inelul din Genesis Engine al sectorului capitolului. */
   | { kind: 'ring' }
   /** Duce un avanpost, oricare, la un nivel. */
@@ -217,6 +221,8 @@ const earn = (amount: number): Mission => ({ kind: 'earn', amount });
 const perSecond = (amount: number): Mission => ({ kind: 'income', amount });
 const ANTENNA_MISSION: Mission = { kind: 'antenna' };
 const METEORITES_MISSION: Mission = { kind: 'meteorites' };
+const CHART_MISSION: Mission = { kind: 'chart' };
+const CITY_MISSION: Mission = { kind: 'city' };
 const RING_MISSION: Mission = { kind: 'ring' };
 const outpost = (target: number): Mission => ({ kind: 'outpost', level: target });
 const PART_MISSION: Mission = { kind: 'part' };
@@ -246,6 +252,8 @@ export const CHAPTERS: readonly Chapter[] = [
       unlock('f8'),
       ANTENNA_MISSION,
       METEORITES_MISSION,
+      CITY_MISSION,
+      CHART_MISSION,
     ],
     upgrades: [
       { kind: 'revenue', tier: 1 },
@@ -261,76 +269,76 @@ export const CHAPTERS: readonly Chapter[] = [
   {
     title: 'Into the Cold',
     sectors: [1],
-    missions: [level('f5', 100), level('f6', 100), level('f7', 100), level('f8', 100), level('core', 150), earn(1e27), ANTENNA_MISSION, METEORITES_MISSION],
+    missions: [level('f5', 100), level('f6', 100), level('f7', 100), level('f8', 100), level('core', 150), earn(2e27), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION],
     upgrades: [output('f7', 5), speed('f7', 3), output('f8', 3), speed('f8', 2), output('f7', 6), output('f8', 4)],
   },
   {
     title: 'Iron and Fire',
     sectors: [2],
-    missions: [level('f5', 200), level('f6', 200), level('f7', 200), level('f8', 150), level('core', 200), perSecond(1e30), ANTENNA_MISSION, METEORITES_MISSION],
+    missions: [level('f5', 200), level('f6', 200), level('f7', 200), level('f8', 150), level('core', 200), perSecond(3.3e30), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION],
     upgrades: [output('f8', 5), speed('f8', 3), output('f8', 6)],
   },
   {
     title: 'The Red Veil',
     sectors: [3],
-    missions: [level('f8', 200), earn(1e33), perSecond(2e31), ANTENNA_MISSION, METEORITES_MISSION],
+    missions: [level('f8', 200), earn(4e34), perSecond(1e32), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION],
     upgrades: [],
   },
   {
     title: 'Edge of the Galaxy',
     sectors: [4],
-    missions: [earn(1e35), perSecond(4e31), ANTENNA_MISSION, METEORITES_MISSION],
+    missions: [earn(5e35), perSecond(3.4e32), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION],
     upgrades: [],
   },
   {
     title: 'Where Stars Are Born',
     sectors: [5],
-    missions: [outpost(5), perSecond(3.5e32), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(5), perSecond(4.2e33), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   {
     title: 'The Oldest Clock',
     sectors: [6],
-    missions: [outpost(10), perSecond(4.5e33), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(10), perSecond(9e34), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   {
     title: 'A Song for the Dark',
     sectors: [7],
-    missions: [outpost(15), perSecond(5e34), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(15), perSecond(1.6e36), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   {
     title: 'Every Color at Once',
     sectors: [8],
-    missions: [outpost(20), perSecond(6e35), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(20), perSecond(2.9e37), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   {
     title: 'Let There Be Light',
     sectors: [9],
-    missions: [outpost(30), perSecond(7.5e36), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(30), perSecond(5.4e38), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   {
     title: 'Song of the Void',
     sectors: [10],
-    missions: [outpost(40), perSecond(9e37), ANTENNA_MISSION, METEORITES_MISSION, RING_MISSION],
+    missions: [outpost(40), perSecond(1e40), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, RING_MISSION],
     upgrades: [],
   },
   ...[
-    { title: 'Grown, Not Built', level: 5, income: 1.2e39 },
-    { title: 'Under Two Tides', level: 10, income: 1.2e40 },
-    { title: 'The Quiet Underground', level: 15, income: 1.1e41 },
-    { title: 'Lights in the Reeds', level: 20, income: 1e42 },
-    { title: 'A Storm of Gold', level: 25, income: 1e43 },
-    { title: 'A Thousand Wings', level: 30, income: 9e43 },
-    { title: 'The Tree That Holds the Sky', level: 40, income: 8e44 },
+    { title: 'Grown, Not Built', level: 5, income: 2.2e41 },
+    { title: 'Under Two Tides', level: 10, income: 3.4e42 },
+    { title: 'The Quiet Underground', level: 15, income: 4.5e43 },
+    { title: 'Lights in the Reeds', level: 20, income: 6.5e44 },
+    { title: 'A Storm of Gold', level: 25, income: 9e45 },
+    { title: 'A Thousand Wings', level: 30, income: 1.3e47 },
+    { title: 'The Tree That Holds the Sky', level: 40, income: 1.7e48 },
   ].map(
     ({ title, level: target, income }, i): Chapter => ({
       title,
       sectors: [11 + i],
-      missions: [train(target), perSecond(income), ANTENNA_MISSION, METEORITES_MISSION, PART_MISSION],
+      missions: [train(target), perSecond(income), ANTENNA_MISSION, METEORITES_MISSION, CITY_MISSION, CHART_MISSION, PART_MISSION],
       upgrades: [],
     }),
   ),

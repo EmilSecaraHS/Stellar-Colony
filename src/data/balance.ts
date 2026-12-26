@@ -29,7 +29,7 @@ export const SECTOR_BOOST = 2;
  * Cât durează nivelul 1 cu valorile de mai jos și PACE = 1, după `npm run simulate`.
  * Dacă schimbi economia, rulează simularea și pune aici valoarea pe care o propune.
  */
-export const CALIBRATED_LEVEL1_MINUTES = 27.1;
+export const CALIBRATED_LEVEL1_MINUTES = 24.9;
 /** Toată producția se înmulțește cu PACE, ca nivelul 1 să dureze cât LEVEL1_TARGET_MINUTES din config.ts. */
 export const PACE = CALIBRATED_LEVEL1_MINUTES / LEVEL1_TARGET_MINUTES;
 
@@ -94,13 +94,13 @@ export const SEGMENTS_PER_RING = 8;
 export const SEGMENT_BOOST = 1.25;
 /** Prețul primului segment, în Starlight, și de câte ori costă mai mult fiecare următor. */
 export const SEGMENT_COST = 6000;
-export const SEGMENT_GROWTH = 1.18;
+export const SEGMENT_GROWTH = 1.19;
 
 /** Un avanpost la nivelul 1, pe prima lume: Starlight pe secundă. Lumile mai noi trimit mai mult și costă mai mult. */
 export const OUTPOST_RATE = 1.8;
 export const OUTPOST_WORLD_RATE = 1.5;
 /** Prețul nivelului 2 pe prima lume, în Stellar Energy. */
-export const OUTPOST_COST = 6.6e33;
+export const OUTPOST_COST = 7e34;
 export const OUTPOST_WORLD_COST = 2.2;
 export const OUTPOST_GROWTH = 1.35;
 /** La fiecare atâtea niveluri, producția avanpostului se dublează. */
@@ -117,12 +117,12 @@ export const SHOOTS_PER_PART = 8;
 export const SHOOT_BOOST = 1.2;
 /** Prețul primului lăstar, în sevă, și de câte ori costă mai mult fiecare următor. */
 export const SHOOT_COST = 17000;
-export const SHOOT_GROWTH = 1.135;
+export const SHOOT_GROWTH = 1.148;
 
 /** Sevă pe secundă de la un agent la nivelul 1. */
 export const SAP_RATE = 1;
 /** Prețul nivelului 2 al unui agent, în Stellar Energy. */
-export const TRAIN_COST = 8e39;
+export const TRAIN_COST = 1.1e42;
 export const TRAIN_GROWTH = 1.4;
 /** La fiecare atâtea niveluri, un agent strânge de două ori mai multă sevă. */
 export const TRAIN_STAR = 10;
@@ -142,6 +142,41 @@ export const BLOOM_REWARD_SECONDS = 15;
 export const BLOOM_TAP = 2;
 /** În sezon, fiecare meteorit cules aduce și sevă, cât strâng agenții în atâtea secunde. */
 export const METEORITE_SAP_SECONDS = 30;
+
+// ---------- Star Map ----------
+
+/** Câte locuri ascunse are zona fiecărei lumi. */
+export const PLACES_PER_ZONE = 6;
+/** Cât costă toată zona unui sector, față de Antena și meteoriții lui. */
+export const MAP_SHARE = 0.25;
+/** De câte ori costă mai mult fiecare loc descoperit în aceeași zonă. */
+export const PLACE_GROWTH = 1.6;
+/** De câte ori crește toată producția la un loc cu producție și la o zonă descoperită toată. */
+export const PLACE_OUTPUT = 1.03;
+export const ZONE_OUTPUT = 1.06;
+/** Meteoriții și locurile de pe hartă devin mai ieftine, cu fiecare loc care ajută la asta. */
+export const PLACE_METEORITES = 0.98;
+export const PLACE_SCAN = 0.95;
+/** Cu cât ține mai mult depozitul nucleului, la fiecare loc; se adună. */
+export const PLACE_STORAGE = 0.1;
+export const PLACE_STARLIGHT = 1.1;
+export const PLACE_SAP = 1.1;
+/** O rezervă găsită aduce pe loc producția din atâtea secunde. */
+export const CACHE_SECONDS = 60;
+
+// ---------- orașul ----------
+
+/** Câte bucăți are orașul fiecărei lumi: unsprezece cartiere și monumentul. */
+export const LOTS_PER_CITY = 12;
+/** Cât costă tot orașul unui sector, față de Antena și meteoriții lui, și de câte ori costă mai mult fiecare bucată. */
+export const CITY_SHARE = 0.2;
+export const LOT_GROWTH = 1.35;
+/** Primul oraș crește odată cu fabricile: prețul primei bucăți și de câte ori costă mai mult fiecare următoare. */
+export const FIRST_CITY_COST = 2000;
+export const FIRST_CITY_GROWTH = 38;
+/** De câte ori crește toată producția la fiecare bucată aprinsă și la un oraș aprins tot. */
+export const LOT_OUTPUT = 1.02;
+export const CITY_OUTPUT = 1.08;
 
 // ---------- agenții ----------
 

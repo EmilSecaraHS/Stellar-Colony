@@ -1,6 +1,6 @@
 // Progresul misiunilor și al upgrade-urilor din capitole. Totul se calculează din starea jocului,
 // deci nu se salvează nimic în plus: o misiune făcută rămâne făcută, fiindcă nivelurile și totalurile doar cresc.
-import { MULTIPLIERS, REVENUES, SEGMENTS_PER_RING, SHOOTS_PER_PART, SPEEDS, STORAGES } from '../data/balance';
+import { LOTS_PER_CITY, MULTIPLIERS, PLACES_PER_ZONE, REVENUES, SEGMENTS_PER_RING, SHOOTS_PER_PART, SPEEDS, STORAGES } from '../data/balance';
 import { CHAPTERS, LEVELS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import {
   antennaCost,
@@ -15,8 +15,10 @@ import {
   type GameState,
   type PerkTarget,
 } from './engine';
+import { isCityDone, isCityOpen, litIn } from './city';
 import { ringsAt, ringSegments } from './genesis';
 import { Decimal } from './numbers';
+import { foundIn, isCharted, isZoneOpen } from './starMap';
 import { partsAt, partShoots } from './worldTree';
 
 /** Starea unei misiuni sau a unui upgrade: blocat, în curs sau finalizat. */
@@ -80,6 +82,12 @@ export function missionProgress(s: GameState, mission: Mission, chapter: Chapter
     case 'meteorites':
       if (s.sector > sector || (s.sector === sector && isHarvestDone(s))) return DONE;
       return s.sector === sector && s.antenna ? active(s.harvested.length / meteoriteCount(s)) : LOCKED;
+    case 'chart':
+      if (isCharted(s, sector)) return DONE;
+      return isZoneOpen(s, sector) ? active(foundIn(s, sector) / PLACES_PER_ZONE) : LOCKED;
+    case 'city':
+      if (isCityDone(s, sector)) return DONE;
+      return isCityOpen(s, sector) ? active(litIn(s, sector) / LOTS_PER_CITY) : LOCKED;
     case 'ring':
       if (s.segments >= ringsAt(sector) * SEGMENTS_PER_RING) return DONE;
       return s.sector === sector ? active(ringSegments(s) / SEGMENTS_PER_RING) : LOCKED;

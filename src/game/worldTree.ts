@@ -23,6 +23,7 @@ import {
 import { DEFAULT_TALENTS, SEASONS, type Talent } from '../data/config';
 import type { GameState } from './engine';
 import { Decimal } from './numbers';
+import { mapBonus } from './starMap';
 
 export const TALENTS: readonly Talent[] = ['speed', 'output', 'luck'];
 
@@ -58,10 +59,10 @@ export function teamBonus(s: Crew, talent: Talent): number {
   return total;
 }
 
-/** Sevă pe secundă, de la toți agenții. */
-export function sapRate(s: Grove): number {
+/** Sevă pe secundă, de la toți agenții, cu bonusul locurilor de pe Star Map. */
+export function sapRate(s: Grove & Pick<GameState, 'found'>): number {
   if (!isTreeOpen(s)) return 0;
-  return crewOf(s).reduce((total, owner) => total + agentSap(trainingOf(s, owner)), 0) * (1 + teamBonus(s, 'speed'));
+  return crewOf(s).reduce((total, owner) => total + agentSap(trainingOf(s, owner)), 0) * (1 + teamBonus(s, 'speed')) * mapBonus(s).sap;
 }
 
 /** Prețul nivelului următor al unui agent, în Stellar Energy; null dacă nu e angajat sau e la maximum. */
