@@ -41,6 +41,8 @@ export const C = {
   starlight: '#8fe9ff',
   /** Seva: moneda Copacului-lume. */
   sap: '#bef264',
+  /** Star Map: raza Antenei și locurile care se pot descoperi. */
+  scan: '#6ec7ff',
 } as const;
 
 /** Chakra Petch, pentru cifre, titluri și butoane. Fiecare grosime e un font separat în React Native. */

@@ -1,8 +1,10 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CORE, SEGMENTS_PER_RING, SHOOTS_PER_PART } from '../data/balance';
-import { CHAPTERS, RING_NAMES, TREE_PARTS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
+import { CORE, LOTS_PER_CITY, PLACES_PER_ZONE, SEGMENTS_PER_RING, SHOOTS_PER_PART } from '../data/balance';
+import { CITIES } from '../data/cities';
+import { CHAPTERS, LEVELS, RING_NAMES, TREE_PARTS, type Chapter, type ChapterUpgrade, type Mission } from '../data/config';
 import { ANTENNA, antennaCost, income, levelCost, perkOffer, type GameState, type UnitId } from '../game/engine';
+import { litIn } from '../game/city';
 import { ringsAt, ringSegments } from '../game/genesis';
 import {
   chapterCount,
@@ -17,12 +19,13 @@ import {
   upgradeValue,
   type Progress,
 } from '../game/missions';
+import { foundIn } from '../game/starMap';
 import { partsAt, partShoots } from '../game/worldTree';
 import { Bar, Thumb } from './decor';
 import { artOf, METEORITE_ART, type Art } from './art';
 import { nameOf } from './factories';
 import { formatAmount, formatRate } from './format';
-import { CheckIcon, EnergyIcon, GenesisIcon, LockIcon, MissionsIcon, SapIcon, StarlightIcon, TreeIcon } from './icons';
+import { CheckIcon, CityIcon, EnergyIcon, GenesisIcon, LockIcon, MissionsIcon, RadarIcon, SapIcon, StarlightIcon, TreeIcon } from './icons';
 import { SectionHead, Sheet } from './panels';
 import { C, display } from './theme';
 import { Txt } from './Txt';
@@ -39,12 +42,16 @@ interface MissionsPanelProps {
   onGenesis: () => void;
   /** Deschide panoul Copacului-lume. */
   onTree: () => void;
+  /** Deschide Star Map. */
+  onMap: () => void;
+  /** Duce camera la orașul unui sector. */
+  onCity: (city: number) => void;
   onClose: () => void;
 }
 
 const STATUS_LABEL = { locked: 'Locked', active: 'In progress', done: 'Done' } as const;
 
-/** Iconița unui rând: ilustrația unei unități sau un semn (energia, Genesis Engine, Starlight, copacul, seva). */
+/** Iconița unui rând: ilustrația unei unități sau un semn (energia, Genesis Engine, Starlight, copacul, seva, Star Map, orașul). */
 type RowIcon = { art: Art } | keyof typeof SIGNS;
 const SIGNS = {
   energy: <EnergyIcon size={20} color={C.amber} />,
@@ -52,6 +59,8 @@ const SIGNS = {
   starlight: <StarlightIcon size={20} color={C.starlight} />,
   tree: <TreeIcon size={22} color={C.sap} />,
   sap: <SapIcon size={20} color={C.sap} />,
+  map: <RadarIcon size={22} color={C.scan} />,
+  city: <CityIcon size={22} color={C.amber2} />,
 };
 
 interface RowProps {
@@ -156,6 +165,28 @@ function missionRow(state: GameState, mission: Mission, chapter: Chapter, props:
           progress={progress}
           value={`${formatAmount(state.energy)} / ${formatAmount(antennaCost(state))}`}
           onPress={progress.status === 'active' ? () => props.onUnit(ANTENNA) : undefined}
+        />
+      );
+    case 'chart':
+      return (
+        <Row
+          key={key}
+          icon="map"
+          title={`Chart the space around ${LEVELS[sector].name}`}
+          progress={progress}
+          value={`${foundIn(state, sector)}/${PLACES_PER_ZONE}`}
+          onPress={progress.status === 'active' ? props.onMap : undefined}
+        />
+      );
+    case 'city':
+      return (
+        <Row
+          key={key}
+          icon="city"
+          title={`Unlock all of ${CITIES[sector].name}`}
+          progress={progress}
+          value={`${litIn(state, sector)}/${LOTS_PER_CITY}`}
+          onPress={progress.status === 'active' ? () => props.onCity(sector) : undefined}
         />
       );
     case 'ring':

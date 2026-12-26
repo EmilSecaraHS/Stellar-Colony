@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACTORIES, type Owner } from '../data/balance';
+import { CITIES } from '../data/cities';
 import { LEVELS, RING_NAMES, TREE_PARTS } from '../data/config';
+import { cityBonus, cityOf, countReadyCities, isCityDone, isCityReady, nextLot } from '../game/city';
 import {
   ANTENNA,
   income,
   isAntennaAvailable,
   isPortalOpen,
+  lightLot,
   markSeen,
   meteoriteCount,
   sectorStage,
@@ -16,6 +19,7 @@ import {
 } from '../game/engine';
 import { canForge, genesisBoost, isGenesisDone, isGenesisOpen, isRingDone, outpostCount, ringsAt } from '../game/genesis';
 import type { LoadStatus } from '../game/session';
+import { countDiscoveries, isMapOpen } from '../game/starMap';
 import { bloomSeconds, canGrow, isBloomOpen, isPartDone, isTreeDone, isTreeOpen, partsAt, pickBloom, sapRate, shootBoost } from '../game/worldTree';
 import { watchBack } from '../platform/back';
 import { useLocalTools } from '../platform/localTools';
@@ -23,6 +27,7 @@ import { deviceStorage } from '../platform/storage';
 import type { ViewSettings } from '../scene/ColonyScene';
 import { countHirableAgents } from './agents';
 import { AgentsPanel } from './AgentsPanel';
+import { CityBar } from './CityBar';
 import { ColonyView, type MapControl } from './ColonyView';
 import { Glow } from './decor';
 import { FactoryCard } from './FactoryCard';
@@ -31,7 +36,7 @@ import { countOutpostUpgrades, GenesisPanel } from './GenesisPanel';
 import { AntennaCard, finishText, MeteoriteCard } from './GoalCards';
 import { formatAmount, formatMultiplier, formatRate } from './format';
 import { Hud } from './Hud';
-import { AgentsIcon, BloomIcon, CloseIcon, CompassIcon, GenesisIcon, PerksIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon, TreeIcon } from './icons';
+import { AgentsIcon, BloomIcon, CityIcon, CloseIcon, CompassIcon, GenesisIcon, PerksIcon, RadarIcon, RotateLeftIcon, RotateRightIcon, SectorsIcon, TreeIcon } from './icons';
 import { InfoPanel } from './InfoPanel';
 import { meteoriteSpots } from './mapLayout';
 import { MissionsPanel } from './MissionsPanel';
@@ -41,7 +46,8 @@ import type { Box } from './placement';
 import { loadPrefs, savePrefs } from './prefs';
 import { SectorMap } from './SectorMap';
 import { SettingsPanel } from './SettingsPanel';
-import { isUnit, meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from './targets';
+import { StarMap } from './StarMap';
+import { CITY_ID, isUnit, lotOfTarget, lotTarget, meteoriteId, meteoriteIndex, PORTAL_ID, type TargetId } from './targets';
 import { C, display } from './theme';
 import { countTrainings, TreePanel } from './TreePanel';
 import { Txt } from './Txt';
@@ -49,12 +55,18 @@ import { useGame } from './useGame';
 import { Warp, WARP_MS } from './Warp';
 import { WelcomeDialog } from './WelcomeDialog';
 
-type Panel = 'agents' | 'genesis' | 'info' | 'missions' | 'perks' | 'sectors' | 'settings' | 'tree';
+type Panel = 'agents' | 'genesis' | 'info' | 'map' | 'missions' | 'perks' | 'sectors' | 'settings' | 'tree';
 
 interface OpenCard {
   target: TargetId;
   anchor: Box;
   bounds: Box;
+}
+
+/** Orașul din fața camerei și bucata aleasă din el. */
+interface OpenCity {
+  city: number;
+  lot: number | null;
 }
 
 const NOTICES: Partial<Record<LoadStatus, string>> = {
@@ -74,7 +86,7 @@ const SKY_SHOW_MS = 2000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul, Genesis Engine, copacul. */
+/** Ce urmărește povestea între două actualizări: fabricile deblocate, sectorul, Antena, portalul, Genesis Engine, copacul, orașul. */
 interface Seen {
   unlocked: Set<Owner>;
   sector: number;
@@ -82,6 +94,9 @@ interface Seen {
   portal: boolean;
   segments: number;
   shoots: number;
+  lots: readonly number[];
+  /** Se poate debloca ceva în orașul de acum. */
+  cityReady: boolean;
 }
 
 /** Următorul meteorit de cules: cel mai aproape de nucleu dintre cei rămași. */
@@ -91,7 +106,7 @@ function nextMeteorite(state: GameState): TargetId | null {
   return null;
 }
 
-/** Un buton rotund de pe hartă (rotire, camera înapoi la pornire). */
+/** Un buton rotund de pe hartă (orașul, rotire, camera înapoi la pornire). */
 function MapButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.mapButton, pressed && styles.mapButtonPressed]}>
@@ -116,6 +131,7 @@ export function App() {
   const screen = useWindowDimensions();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [card, setCard] = useState<OpenCard | null>(null);
+  const [city, setCity] = useState<OpenCity | null>(null);
   const [hint, setHint] = useState(true);
   const [noticeClosed, setNoticeClosed] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -140,25 +156,41 @@ export function App() {
   const seen = useRef<Seen | null>(null);
 
   const hideHint = useCallback(() => setHint(false), []);
+  /** Orașul e deschis acum (citit și de funcțiile care nu se refac la fiecare schimbare). */
+  const inCity = useRef(false);
+  /** Închide panoul orașului; `fly` = camera se întoarce la privirea de la pornire. */
+  const leaveCity = useCallback((fly: boolean) => {
+    if (!inCity.current) return;
+    inCity.current = false;
+    setCity(null);
+    mapRef.current?.showCity(null);
+    if (fly) mapRef.current?.resetCamera();
+  }, []);
   const closeAll = useCallback(() => {
     setPanel(null);
     setCard(null);
-  }, []);
+    leaveCity(true);
+  }, [leaveCity]);
   const closeCard = useCallback(() => setCard(null), []);
-  const openPanel = useCallback((next: Panel) => {
-    setCard(null);
-    setPanel(next);
-    setHint(false);
-  }, []);
+  const openPanel = useCallback(
+    (next: Panel) => {
+      setCard(null);
+      leaveCity(true);
+      setPanel(next);
+      setHint(false);
+    },
+    [leaveCity],
+  );
   const showToast = useCallback((title: string, text: string) => setToast({ key: Date.now(), title, text }), []);
 
   /** Deschide cardul unei ținte, fixat unde e ea acum pe hartă. */
   const openCard = useCallback((target: TargetId, rect: Box) => {
     const { width, height } = stageSize.current;
+    leaveCity(false);
     setPanel(null);
     setHint(false);
     setCard({ target, anchor: rect, bounds: { left: 0, top: 0, width, height } });
-  }, []);
+  }, [leaveCity]);
 
   /**
    * Trecerea prin portal: progresul se salvează întâi, apoi ecranul intră în lumina portalului,
@@ -166,10 +198,40 @@ export function App() {
    */
   const act = game?.act;
   const save = game?.save;
+  const latest = game?.getState;
+
+  /** Camera zboară în fața orașului și panoul lui se deschide, cu următoarea bucată aleasă (sau cu cea atinsă). */
+  const openCity = useCallback(
+    (which?: number, lot?: number) => {
+      const now = latest?.();
+      if (!now) return;
+      const next = which ?? now.sector;
+      setPanel(null);
+      setCard(null);
+      setHint(false);
+      setCity({ city: next, lot: lot ?? nextLot(now, next) });
+      mapRef.current?.showCity(next === now.sector ? null : next);
+      if (!inCity.current) mapRef.current?.focusCity();
+      inCity.current = true;
+    },
+    [latest],
+  );
+  /** Deblochează o bucată și o alege pe următoarea, ca jucătorul să poată apăsa mai departe. */
+  const unlockLot = useCallback(
+    (id: number) => {
+      if (!act || !latest) return;
+      const before = latest().lots;
+      act((current) => lightLot(current, id));
+      const now = latest();
+      if (now.lots !== before) setCity({ city: cityOf(id), lot: nextLot(now, cityOf(id), id) });
+    },
+    [act, latest],
+  );
   const warping = useRef(false);
   const travelThroughPortal = useCallback(async () => {
     if (!act || !save || warping.current) return;
     warping.current = true;
+    leaveCity(false);
     setCard(null);
     setPanel(null);
     await save();
@@ -182,19 +244,26 @@ export function App() {
     await wait(WARP_MS);
     setWarp(null);
     warping.current = false;
-  }, [act, save]);
+  }, [act, save, leaveCity]);
 
-  /** O atingere pe hartă: portalul duce mai departe; o unitate sau un meteorit își deschide cardul (a doua atingere îl închide). */
+  /** O atingere pe hartă: portalul duce mai departe; orașul își deschide panoul; o unitate sau un meteorit își deschide cardul (a doua atingere îl închide). */
   const selectTarget = useCallback(
     (target: TargetId, rect: Box) => {
       if (target === PORTAL_ID) {
         void travelThroughPortal();
         return;
       }
+      const lot = lotOfTarget(target);
+      if (target === CITY_ID || lot !== null) {
+        // De departe, atingerea doar aduce orașul în față; abia de aproape se alege bucata de sub deget.
+        if (lot !== null && inCity.current) openCity(cityOf(lot), lot);
+        else openCity();
+        return;
+      }
       if (card?.target === target) setCard(null);
       else openCard(target, rect);
     },
-    [card, openCard, travelThroughPortal],
+    [card, openCard, openCity, travelThroughPortal],
   );
 
   /** Din recomandări, din Info sau din HUD: camera aduce ținta în față, apoi se deschide cardul ei. */
@@ -202,11 +271,12 @@ export function App() {
     async (target: TargetId) => {
       setPanel(null);
       setCard(null);
+      leaveCity(false);
       setHint(false);
       const rect = await mapRef.current?.focus(target);
       if (rect && target !== PORTAL_ID) openCard(target, rect);
     },
-    [openCard],
+    [openCard, leaveCity],
   );
 
   const state = game?.state;
@@ -241,12 +311,21 @@ export function App() {
     const unlocked = new Set(FACTORIES.filter((f) => state.levels[f.id] > 0).map((f) => f.id));
     const portal = isPortalOpen(state);
     const before = seen.current;
-    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal, segments: state.segments, shoots: state.shoots };
+    seen.current = { unlocked, sector: state.sector, antenna: state.antenna, portal, segments: state.segments, shoots: state.shoots, lots: state.lots, cityReady: isCityReady(state) };
     if (!before) return;
+    // Orașul: prima bucată care se poate plăti îl face cunoscut, iar ultima îl termină.
+    if (state.lots.length === 0 && isCityReady(state) && !before.cityReady && state.sector === before.sector) {
+      showToast(`${CITIES[state.sector].name} is dark`, 'A whole city stands on the hill behind your colony. Tap it to unlock it piece by piece with Stellar Energy.');
+    }
+    const lately = state.lots.length > before.lots.length ? cityOf(state.lots[state.lots.length - 1]) : null;
+    if (lately !== null && isCityDone(state, lately)) {
+      const { name, landmark } = CITIES[lately];
+      showToast(`${name} is alive`, `${landmark.lore} Your cities now make all output ×${cityBonus(state).output.toFixed(2)}.`);
+    }
     const fresh = [...unlocked].find((id) => !before.unlocked.has(id));
     if (fresh) showToast(nameOf(fresh, state.sector), loreOf(fresh, state.sector));
     if (state.antenna && !before.antenna && state.sector === before.sector) {
-      showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony. ${finishText(state)}`);
+      showToast(`${nameOf(ANTENNA, state.sector)} online`, `${meteoriteCount(state)} meteorites fell around the colony, and ${LEVELS[state.sector].name} is open on the Star Map. ${finishText(state)}`);
     }
     // Un inel terminat sau o parte a copacului se vede pe cer: panoul se închide și camera revine la privirea de la pornire.
     const ringDone = state.segments > before.segments && state.sector === before.sector && isRingDone(state);
@@ -298,7 +377,6 @@ export function App() {
 
   // Punctul roșu al unei unități noi dispare după prima ei deschidere: când i se închide cardul.
   const shownCard = useRef<TargetId | null>(null);
-  const latest = game?.getState;
   useEffect(() => {
     const previous = shownCard.current;
     shownCard.current = card?.target ?? null;
@@ -323,11 +401,11 @@ export function App() {
     () =>
       watchBack(() => {
         if (away) dismissAway?.();
-        else if (panel || card) closeAll();
+        else if (panel || card || city) closeAll();
         else return false;
         return true;
       }),
-    [away, dismissAway, panel, card, closeAll],
+    [away, dismissAway, panel, card, city, closeAll],
   );
 
   if (!game || !state || !view) return <Loading />;
@@ -343,6 +421,8 @@ export function App() {
   const trainings = countTrainings(state);
   const growReady = canGrow(state);
   const bloomOpen = isBloomOpen(state);
+  const discoveries = countDiscoveries(state);
+  const readyCities = countReadyCities(state);
   /** Floarea de aur de pe hartă: jucătorul o culege și vede ce a adus. */
   const pickGoldenBloom = () => {
     const now = game.getState();
@@ -377,10 +457,11 @@ export function App() {
       >
         <ColonyView
           state={state}
-          selected={card?.target ?? null}
+          selected={city ? (city.lot === null ? CITY_ID : lotTarget(city.lot)) : (card?.target ?? null)}
+          cityOpen={city !== null}
           view={view}
           onSelect={selectTarget}
-          onTapEmpty={closeAll}
+          onTapEmpty={city ? hideHint : closeAll}
           onPan={hideHint}
           onTasks={game.onTasks}
           getState={game.getState}
@@ -410,8 +491,12 @@ export function App() {
           </Appear>
         )}
 
-        {/* Rotirea asteroidului, cu pași de 45°, și readucerea camerei la privirea de la pornire. */}
-        <View style={styles.mapControls}>
+        {/* Orașul, rotirea asteroidului, cu pași de 45°, și readucerea camerei la privirea de la pornire. */}
+        {!city && <View style={styles.mapControls}>
+          <MapButton label={readyCities > 0 ? `City, something can be unlocked in ${readyCities} ${readyCities === 1 ? 'city' : 'cities'}` : 'City'} onPress={() => openCity()}>
+            <CityIcon size={21} color={C.amber2} />
+            {readyCities > 0 && <View style={styles.mapDot} />}
+          </MapButton>
           <MapButton label="Rotate left" onPress={() => mapRef.current?.rotate(45)}>
             <RotateLeftIcon size={20} color={C.text} />
           </MapButton>
@@ -421,10 +506,12 @@ export function App() {
           <MapButton label="Reset camera" onPress={() => mapRef.current?.resetCamera()}>
             <CompassIcon size={20} color={C.text} />
           </MapButton>
-        </View>
+        </View>}
+
+        {city && <CityBar state={state} city={city.city} lot={city.lot} onPick={(lot) => setCity({ city: city.city, lot })} onUnlock={unlockLot} onCity={(next) => openCity(next)} onClose={closeAll} />}
 
         {/* Floarea de aur: apare din când în când pe planetele vii și așteaptă o atingere. */}
-        {bloomOpen && (
+        {bloomOpen && !city && (
           <Appear rise={10} style={styles.bloomSpot}>
             <Pressable onPress={pickGoldenBloom} accessibilityRole="button" accessibilityLabel="Pick the Golden Bloom" hitSlop={6} style={({ pressed }) => [styles.bloom, pressed && styles.bloomPressed]}>
               <BloomIcon size={46} />
@@ -433,16 +520,16 @@ export function App() {
           </Appear>
         )}
 
-        {localMap}
+        {!city && localMap}
 
-        {hint && !localMap && (
+        {hint && !localMap && !city && (
           <View style={styles.hint} pointerEvents="none">
             <Txt style={styles.hintText}>{view.mode === 'free' ? 'Two fingers: rotate · tilt · zoom' : 'Drag to move · twist or pinch to rotate and zoom'}</Txt>
           </View>
         )}
 
         <View style={styles.cardLayer} pointerEvents="box-none">
-          {card && cardProps && card.target === ANTENNA && <AntennaCard key={card.target} {...cardProps} />}
+          {card && cardProps && card.target === ANTENNA && <AntennaCard key={card.target} {...cardProps} onMap={() => openPanel('map')} />}
           {card && cardProps && isUnit(card.target) && card.target !== ANTENNA && <FactoryCard key={card.target} owner={card.target} {...cardProps} />}
           {card && cardProps && openIndex !== null && <MeteoriteCard key={card.target} index={openIndex} {...cardProps} />}
         </View>
@@ -467,6 +554,22 @@ export function App() {
             </View>
           )}
         </Pressable>
+        {isMapOpen(state) && (
+          <Pressable
+            onPress={() => openPanel('map')}
+            accessibilityRole="button"
+            accessibilityLabel={discoveries > 0 ? `Star Map, places can be discovered around ${discoveries} worlds` : 'Star Map'}
+            style={({ pressed }) => [styles.dockButton, pressed && styles.dockPressed]}
+          >
+            <RadarIcon size={22} color={C.scan} />
+            <Txt style={styles.dockText}>Map</Txt>
+            {discoveries > 0 && (
+              <View style={styles.count}>
+                <Txt style={styles.countText}>{discoveries}</Txt>
+              </View>
+            )}
+          </Pressable>
+        )}
         {isGenesisOpen(state) && (
           <Pressable
             onPress={() => openPanel('genesis')}
@@ -520,10 +623,11 @@ export function App() {
       {panel === 'agents' && <AgentsPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'genesis' && isGenesisOpen(state) && <GenesisPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'tree' && isTreeOpen(state) && <TreePanel state={state} onAct={game.act} onClose={closeAll} />}
+      {panel === 'map' && isMapOpen(state) && <StarMap state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'perks' && <PerksPanel state={state} onAct={game.act} onClose={closeAll} />}
       {panel === 'info' && <InfoPanel state={state} onPick={focusAndOpen} onClose={closeAll} />}
       {panel === 'missions' && (
-        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onGenesis={() => openPanel('genesis')} onTree={() => openPanel('tree')} onClose={closeAll} />
+        <MissionsPanel state={state} onUnit={focusAndOpen} onMeteorite={showObjective} onPerks={() => openPanel('perks')} onGenesis={() => openPanel('genesis')} onTree={() => openPanel('tree')} onMap={() => openPanel('map')} onCity={(which) => openCity(which)} onClose={closeAll} />
       )}
       {panel === 'settings' && <SettingsPanel view={view} onView={changeView} onResetCamera={() => mapRef.current?.resetCamera()} onClose={closeAll}>{tools.settings?.(localGame)}</SettingsPanel>}
       {panel === 'sectors' && <SectorMap state={state} onShowPortal={() => void focusAndOpen(PORTAL_ID)} onClose={closeAll} />}
@@ -591,8 +695,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(12, 18, 34, 0.88)',
   },
   mapButtonPressed: { backgroundColor: C.hull3 },
+  mapDot: { position: 'absolute', top: -2, right: -2, width: 13, height: 13, borderWidth: 2, borderColor: C.space, borderRadius: 7, backgroundColor: C.amber },
   // Deasupra butoanelor camerei, la îndemâna degetului mare.
-  bloomSpot: { position: 'absolute', right: 10, bottom: 168, zIndex: 3 },
+  bloomSpot: { position: 'absolute', right: 10, bottom: 216, zIndex: 3 },
   bloom: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.amber, borderRadius: 34, backgroundColor: 'rgba(38, 27, 8, 0.9)' },
   bloomPressed: { backgroundColor: 'rgba(90, 64, 16, 0.95)' },
   // Indiciul stă în stânga, lângă butoanele hărții, și se rupe pe rânduri dacă nu încape.

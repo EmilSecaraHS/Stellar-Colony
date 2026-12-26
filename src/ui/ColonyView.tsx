@@ -16,15 +16,18 @@ import {
   type GameState,
   type UnitId,
 } from '../game/engine';
+import { CITIES } from '../data/cities';
+import { isCityDone, isCityReady, litIn } from '../game/city';
+import { LOTS_PER_CITY } from '../data/balance';
 import { watchVisibility } from '../platform/lifecycle';
-import { ColonyScene, type SceneOverlay, type TouchPoint, type ViewSettings } from '../scene/ColonyScene';
+import { ColonyScene, LABEL_COUNT, type LabelId, type SceneOverlay, type TouchPoint, type ViewSettings } from '../scene/ColonyScene';
 import { MAX_TOKENS } from '../scene/effects';
 import { clamp } from '../scene/cameraRig';
 import { LIGHT, nameOf } from './factories';
 import { formatAmount } from './format';
-import { LockIcon } from './icons';
+import { CityIcon, LockIcon } from './icons';
 import type { Box } from './placement';
-import type { TargetId } from './targets';
+import { CITY_ID, type TargetId } from './targets';
 import { alpha, C, display } from './theme';
 import { Txt } from './Txt';
 import type { TasksListener } from './useGame';
@@ -38,6 +41,10 @@ export interface MapControl {
   resetCamera: () => void;
   /** Rotește asteroidul cu atâtea grade (pozitiv = în sens invers acelor de ceasornic). */
   rotate: (degrees: number) => void;
+  /** Camera zboară în fața orașului. */
+  focusCity: () => void;
+  /** Pune pe deal orașul altei lumi; null = al sectorului de acum. */
+  showCity: (city: number | null) => void;
   /** Camera intră în portal, la trecerea în sectorul următor. */
   enterPortal: () => Promise<void>;
 }
@@ -45,8 +52,10 @@ export interface MapControl {
 interface ColonyViewProps {
   state: GameState;
   selected: TargetId | null;
+  /** Camera stă în fața orașului: numele lui e în panou, deci eticheta se ascunde. */
+  cityOpen: boolean;
   view: ViewSettings;
-  /** O atingere pe o țintă (unitate, meteorit, portal), cu dreptunghiul ei pe hartă. */
+  /** O atingere pe o țintă (unitate, meteorit, portal, oraș), cu dreptunghiul ei pe hartă. */
   onSelect: (target: TargetId, rect: Box) => void;
   /** O atingere pe sol, în afara țintelor (nu o tragere). */
   onTapEmpty: () => void;
@@ -86,7 +95,7 @@ interface UnitLabelProps {
   state: GameState;
   far: boolean;
   frame: SharedValue<number[]>;
-  onSize: (unit: UnitId, width: number, height: number) => void;
+  onSize: (label: LabelId, width: number, height: number) => void;
 }
 
 /** Eticheta unei unități, deasupra clădirii: numele, nivelul, bara ciclului; pe nucleu, și stocul. */
@@ -124,6 +133,29 @@ function UnitLabel({ unit, index, state, far, frame, onSize }: UnitLabelProps) {
             {formatAmount(state.stock)}/{formatAmount(storageCapacity(state))}
           </Txt>
         )}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Eticheta orașului, deasupra monumentului: numele și câte bucăți sunt deblocate. */
+function CityLabel({ state, far, hidden, frame, onSize }: { state: GameState; far: boolean; hidden: boolean; frame: SharedValue<number[]>; onSize: UnitLabelProps['onSize'] }) {
+  const placed = usePlaced(frame, UNITS.length, true);
+  useEffect(() => {
+    if (hidden) onSize(CITY_ID, 0, 0);
+  }, [hidden, onSize]);
+  if (hidden) return null;
+  const ready = isCityReady(state);
+  return (
+    <Animated.View style={[styles.anchor, placed]} pointerEvents="none">
+      <View style={[styles.label, ready && { borderColor: alpha(C.amber, 0.8) }]} onLayout={(e: LayoutChangeEvent) => onSize(CITY_ID, e.nativeEvent.layout.width, e.nativeEvent.layout.height)}>
+        <View style={styles.unitName}>
+          <CityIcon size={13} color={ready || isCityDone(state, state.sector) ? C.amber2 : C.textDim} />
+          {!far && <Txt style={styles.unitNameText}>{CITIES[state.sector].name}</Txt>}
+        </View>
+        <Txt style={styles.unitLevel}>
+          {litIn(state, state.sector)}/{LOTS_PER_CITY}
+        </Txt>
       </View>
     </Animated.View>
   );
@@ -168,13 +200,15 @@ function FlowChip({ slot, frame, register }: { slot: number; frame: SharedValue<
  * cadru; React îi dă starea jocului și primește atingerile. Etichetele și valorile de pe conducte sunt
  * view-uri deasupra, mutate de scenă prin valori Reanimated (fără randări React la fiecare cadru).
  */
-export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan, onTasks, getState, controlRef }: ColonyViewProps) {
+export function ColonyView({ state, selected, cityOpen, view, onSelect, onTapEmpty, onPan, onTasks, getState, controlRef }: ColonyViewProps) {
   const sceneRef = useRef<ColonyScene | null>(null);
   const [far, setFar] = useState(false);
-  const labelFrame = useSharedValue<number[]>(new Array(UNITS.length * 3).fill(0));
+  const labelFrame = useSharedValue<number[]>(new Array(LABEL_COUNT * 3).fill(0));
   const flowFrame = useSharedValue<number[]>(new Array(MAX_TOKENS * 3).fill(0));
   const chips = useRef<((chip: Chip | null) => void)[]>([]);
-  const labelSizes = useRef(new Map<UnitId, { w: number; h: number }>());
+  const labelSizes = useRef(new Map<LabelId, { w: number; h: number }>());
+  /** Orașul altei lumi, cât e arătat (se păstrează dacă scena se reface). */
+  const otherCity = useRef<number | null>(null);
   const size = useRef<{ width: number; height: number } | null>(null);
   /** Aplicația e pe ecran: altfel scena nu desenează. */
   const active = useRef(true);
@@ -198,9 +232,9 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
   const registerChip = useCallback((slot: number, set: (chip: Chip | null) => void) => {
     chips.current[slot] = set;
   }, []);
-  const onLabelSize = useCallback((unit: UnitId, width: number, height: number) => {
-    labelSizes.current.set(unit, { w: width, h: height });
-    sceneRef.current?.setLabelSize(unit, width, height);
+  const onLabelSize = useCallback((label: LabelId, width: number, height: number) => {
+    labelSizes.current.set(label, { w: width, h: height });
+    sceneRef.current?.setLabelSize(label, width, height);
   }, []);
 
   useImperativeHandle(
@@ -210,6 +244,11 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
       setView: (settings, animate) => sceneRef.current?.setView(settings, animate),
       resetCamera: () => sceneRef.current?.resetCamera(),
       rotate: (degrees) => sceneRef.current?.rotate(degrees),
+      focusCity: () => void sceneRef.current?.focusCity(),
+      showCity: (city) => {
+        otherCity.current = city;
+        sceneRef.current?.showCity(city);
+      },
       enterPortal: async () => sceneRef.current?.enterPortal(),
     }),
     [],
@@ -229,7 +268,8 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
         latest.current.state.sector,
       );
       sceneRef.current = scene;
-      for (const [unit, { w, h }] of labelSizes.current) scene.setLabelSize(unit, w, h);
+      for (const [label, { w, h }] of labelSizes.current) scene.setLabelSize(label, w, h);
+      scene.showCity(otherCity.current);
       scene.setView(latest.current.view, false);
       scene.update(latest.current.state, latest.current.selected);
       if (size.current) scene.resize(size.current.width, size.current.height);
@@ -328,6 +368,7 @@ export function ColonyView({ state, selected, view, onSelect, onTapEmpty, onPan,
           {UNITS.map((unit, index) => (
             <UnitLabel key={unit} unit={unit} index={index} state={state} far={far} frame={labelFrame} onSize={onLabelSize} />
           ))}
+          <CityLabel state={state} far={far} hidden={cityOpen} frame={labelFrame} onSize={onLabelSize} />
           {Array.from({ length: MAX_TOKENS }, (_, slot) => (
             <FlowChip key={slot} slot={slot} frame={flowFrame} register={registerChip} />
           ))}

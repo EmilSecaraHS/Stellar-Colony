@@ -154,6 +154,21 @@ export const SpeedIcon = (props: IconProps) => (
   </Icon>
 );
 
+/** Spre dreapta sau, cu `back`, spre stânga. */
+export const ArrowIcon = ({ back, ...props }: IconProps & { back?: boolean }) => (
+  <Icon {...props} strokeWidth={2.6}>
+    <Path d={back ? 'M14.500 5.500 8 12l6.500 6.500' : 'M9.500 5.500 16 12l-6.500 6.500'} />
+  </Icon>
+);
+
+/** Orașul: trei clădiri cu ferestre aprinse. */
+export const CityIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M3 20.500v-8h5.500M15.500 9.500H21v11M8.500 20.500v-16l3.500-2 3.500 2v16M2 20.500h20" />
+    <Path d="M12 7.500h.01M12 11.500h.01M12 15.500h.01M5.800 16h.01M18.300 13h.01M18.300 17h.01" strokeWidth={2.6} />
+  </Icon>
+);
+
 /** Finalizat: o bifă. */
 export const CheckIcon = (props: IconProps) => (
   <Icon {...props} strokeWidth={2.6}>
@@ -208,5 +223,29 @@ export const CompassIcon = (props: IconProps) => (
   <Icon {...props}>
     <Circle cx="12" cy="12" r="8.5" />
     <Path d="m12 6.5 2.2 5.5L12 17.5 9.8 12Z" fill="currentColor" strokeWidth={1.2} />
+  </Icon>
+);
+
+/** Star Map: ecranul unui radar, cu un loc găsit. */
+export const RadarIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Circle cx="12" cy="12" r="9" />
+    <Circle cx="12" cy="12" r="4.6" strokeWidth={1.4} opacity={0.7} />
+    <Path d="M12 12 18 5.5" />
+    <Circle cx="7.6" cy="8.6" r="1.5" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
+/** Depozitul nucleului: o ladă cu capac. */
+export const StorageIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M4 9.5h16V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19ZM3 5h18v4.5H3ZM9.5 13.5h5" />
+  </Icon>
+);
+
+/** Meteoriții: un bolovan cu coadă. */
+export const RockIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <Path d="M5 14.5 9.5 11l5 1.5 1 4.5-4 3.5-5-1ZM13 8l5.5-5M17.5 11.5 21 8.5" />
   </Icon>
 );

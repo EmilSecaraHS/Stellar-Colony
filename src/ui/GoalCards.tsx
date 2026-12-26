@@ -1,6 +1,6 @@
 // Cardurile pentru finalul sectorului: Antena (ultima unitate) și meteoriții de cules.
 import { FACTORIES } from '../data/balance';
-import { RING_NAMES, TREE_PARTS } from '../data/config';
+import { LEVELS, RING_NAMES, TREE_PARTS } from '../data/config';
 import {
   ANTENNA,
   antennaCost,
@@ -24,6 +24,7 @@ import { nameOf } from './factories';
 import { formatAmount } from './format';
 import { EnergyIcon } from './icons';
 import type { Box } from './placement';
+import { OpenMapButton } from './StarMap';
 
 interface GoalCardProps {
   state: GameState;
@@ -46,8 +47,8 @@ export function finishText(state: GameState): string {
   return `Harvest them all${work} to ${hasNextSector(state) ? 'open the portal' : 'finish the season'}.`;
 }
 
-/** Antena: se construiește o dată pe sector, după ultima fabrică, și deschide etapa meteoriților. */
-export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardProps) {
+/** Antena: se construiește o dată pe sector, după ultima fabrică, și deschide etapa meteoriților și zona sectorului de pe Star Map. */
+export function AntennaCard({ state, anchor, bounds, onAct, onMap, onClose }: GoalCardProps & { onMap: () => void }) {
   const built = state.antenna;
   const available = isAntennaAvailable(state);
   const canBuy = canBuildAntenna(state);
@@ -56,9 +57,12 @@ export function AntennaCard({ state, anchor, bounds, onAct, onClose }: GoalCardP
   return (
     <AnchoredCard anchor={anchor} bounds={bounds} label={name} onClose={onClose}>
       <CardTitle level={built ? 'Online' : 'Locked'} name={name} fresh={state.unseen.includes(ANTENNA)} />
-      <CardNote>{built ? 'Meteorites harvested' : `Finds ${meteoriteCount(state)} meteorites. ${finishText(state)}`}</CardNote>
+      <CardNote>{built ? 'Meteorites harvested' : `Finds ${meteoriteCount(state)} meteorites and scans the space around ${LEVELS[state.sector].name}. ${finishText(state)}`}</CardNote>
       {built ? (
-        <HarvestBar state={state} />
+        <>
+          <HarvestBar state={state} />
+          <OpenMapButton onPress={onMap} />
+        </>
       ) : (
         <BuyButton
           ready={canBuy}
