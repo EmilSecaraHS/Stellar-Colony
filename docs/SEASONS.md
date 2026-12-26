@@ -14,6 +14,8 @@ Sezoanele *The Way Out*, *Heart of Creation* și *Living Worlds* sunt în joc. C
 
 În simulare, din minutul 63 toate clădirile sunt la nivelul 200 și perkurile sunt cumpărate. Sectoarele 4 și 5 înseamnă deja mai ales așteptare pentru meteoriți. Dacă un sezon ar aduce doar hărți noi, jucătorul nu ar mai avea ce îmbunătăți. De aceea sezonul 2 aduce Genesis Engine, sezonul 3 aduce Copacul-lume și talentele agenților, iar fiecare sezon nou vine cu ceva al lui de crescut.
 
+Peste toate sezoanele, **Star Map** e locul unde energia are mereu ce cumpăra: fiecare hartă nouă aduce o zonă cu șase locuri de descoperit. La fel, fiecare hartă are **orașul** ei în spatele coloniei, de deblocat bucată cu bucată. Un sezon nou are nevoie deci și de locurile lui, în `src/data/places.ts`, și de orașele lui, în `src/data/cities.ts` și `src/scene/city/`.
+
 ## Minijocuri
 
 Idei legate de ce există deja pe hartă; se aleg după capturile de referință. Fiecare durează 20–40 de secunde și dă un bonus scurt sau piese, ca să nu fie obligatoriu.

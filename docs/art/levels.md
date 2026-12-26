@@ -2,7 +2,7 @@
 
 Fiecare sector (nivel) are harta lui: solul, formațiunile de pe sol, lumina, cerul, planeta și fabricile. Așezarea clădirilor e aceeași peste tot, ca jucătorul să nu o ia de la capăt.
 
-Hărțile și modelele sunt desenate din cod. Culorile și mărimile se schimbă în [`src/scene/sectors.ts`](../../src/scene/sectors.ts), iar modelele fabricilor în [`src/scene/factories/`](../../src/scene/factories/).
+Hărțile și modelele sunt desenate din cod. Culorile și mărimile se schimbă în [`src/scene/sectors.ts`](../../src/scene/sectors.ts), modelele fabricilor în [`src/scene/factories/`](../../src/scene/factories/), iar fundalul viu în [`src/scene/scenery/`](../../src/scene/scenery/).
 
 | | Sector | Planeta | Solul | Pe sol | Cerul | Lumina |
 |---|---|---|---|---|---|---|
@@ -24,6 +24,43 @@ Hărțile și modelele sunt desenate din cod. Culorile și mărimile se schimbă
 | ![16](levels/sector-16.jpg) | **16 · Pollen Storm** | **Mellifera**, gigantă în dungi, ca o albină | Praf auriu, cu pete de polen | Flori galbene | Furtună de polen, de jur împrejur | Aurie, puternică |
 | ![17](levels/sector-17.jpg) | **17 · Butterfly Vale** | **Papilia**, gigantă turcoaz și roz cu inele | Iarbă turcoaz, cu pete roz | Lalele | Aurore cian și violete | Moale, ușor roz |
 | ![18](levels/sector-18.jpg) | **18 · The Great Tree** | **Arborea**, gigantă verde-aurie cu inele late | Scoarță cafenie, cu sevă aurie | Copăcei verzi-aurii | Lumină aurie în jurul Copacului-lume | Caldă, de dimineață |
+
+## Orașele
+
+În mijloc, la orizont, stă orașul fiecărei lumi, pe un deal cu trei terase. Pozele de mai sus îl arată întreg; în joc pornește ca o umbră cu margini luminoase și se deblochează bucată cu bucată (vezi [`docs/DESIGN.md`](../DESIGN.md#orașul-din-spatele-coloniei)). Modelele sunt în [`src/scene/city/`](../../src/scene/city/).
+
+![Cele 18 orașe](cities.jpg)
+
+## Fundalul viu
+
+În fiecare sector se întâmplă altceva în jurul coloniei. Scenele de pe sol și cele de pe cer se văd de la pornire, în stânga și în dreapta planetei; celelalte apar când rotești harta.
+
+| Sector | La orizont, pe sol | Pe cer | Trec din când în când | În aer |
+|---|---|---|---|---|
+| 1 · Abandoned Asteroid | un cargou prăbușit, cu farul de avarie aprins; colonia veche, cu sera spartă | stația orbitală ruptă, cu motoare care încă o împing | convoaie de marfă; stele căzătoare | praf |
+| 2 · Frost Belt | o navă prinsă în gheață; gheizere | aurore de jur împrejur; aisberguri | o cometă; convoaie | ninsoare |
+| 3 · Iron Moon | un excavator cu roată; o topitorie care toarnă metal | șantiere orbitale, cu o navă în construcție | trenuri de minereu; convoaie | praf ruginiu, dus de vânt |
+| 4 · Crimson Nebula | un vulcan care erupe; un arc de lavă | fulgere în nebuloasă | pasărea de foc; stele căzătoare roșii | jar |
+| 5 · Galactic Rim | un far care mătură cerul; observatorul de aur | o poartă stelară | flota regală; stele căzătoare | praf de aur |
+| 6 · Star Nursery | leagănul-lună cu o stea nou-născută; cuburi și jucării | carusele de pătuț cât un oraș | oi din nori; stele căzătoare | praf de stele, pastel |
+| 7 · Time Ruins | un ceas îngropat, care merge; o clepsidră | insule cu ruine | barca soarelui; stele căzătoare | nisip în vânt |
+| 8 · Song Halls | o orgă; un gramofon; un egalizator de cristal | stele care cântă, cu unde de sunet | note în zbor; o corabie cu pânze | scântei albastre |
+| 9 · Prism Heaven | prisma care desface lumina; podul-curcubeu | curcubeie peste tot cerul | păsări de hârtie; o stea-prismă | sclipiri colorate |
+| 10 · The First Light | un templu cu o coloană de lumină; clopotul de aur | raze de răsărit; scara din cer | porumbei; o corabie cu aripi | pene |
+| 11 · Violet Abyss | tentacule dintr-o ruptură; un monolit care plutește | materia trasă în gaura neagră; o lună spartă | corabia-fantomă; stele căzătoare roz | scântei violete, trase în sus |
+| 12 · Jungle Moon | un templu în trepte, năpădit de liane; o cascadă | insule de junglă, cu cascade care se pierd în gol | papagali; o reptilă zburătoare | frunze |
+| 13 · Coral Deep | o corabie scufundată; o scoică uriașă cu perla ei; alge înalte | meduze care pulsează | o balenă cu puiul ei; un banc de pești | bule |
+| 14 · Mushroom Hollow | casa-ciupercă, cu fum pe horn; ciuperci care saltă în cerc | insule cu ciuperci | baloane-ciupercă; stele căzătoare | spori |
+| 15 · Firefly Marsh | o colibă pe piloni; o broască uriașă care își umflă gușa | lampioane care urcă | bâtlani; libelule | licurici |
+| 16 · Pollen Storm | un stup de paie, cu miere și albine; floarea-soarelui; un vârtej de polen | faguri uriași | roiuri de albine | polen, dus repede de vânt |
+| 17 · Butterfly Vale | un cocon care tresare; o floare cu un fluture pe ea | fluturi uriași de lumină | nori de fluturi; stele căzătoare | petale |
+| 18 · The Great Tree | o poartă de rădăcini, cu sevă și felinare; un sat într-un ciot | semințe cu puf, ca niște parașute | o corabie-frunză; păsări aurii | frunze |
+
+- **Scenele de pe sol** stau în șase locuri, de jur împrejurul coloniei (`scenery/spots.ts`), dincolo de meteoriți. Fiecare încape într-un cerc de 1,9 unități și e înaltă de cel mult 3, ca să nu acopere planeta.
+- **Trecerile** pornesc la câteva secunde după intrarea în sector și se repetă: stelele căzătoare la aproximativ 10 secunde, celelalte la 30–60. Trec mereu prin dreptul locului spre care te uiți.
+- **Aerul** (ninsoare, frunze, bule, licurici) urmează camera și se stinge când te depărtezi.
+- Când camera ajunge lângă o scenă de pe sol, scena se ascunde, ca să nu intri în ea.
+- Nimic din fundal nu se poate atinge și nimic nu folosește inelul și raza portocalie: acelea înseamnă mereu meteorit.
 
 ## Fabricile și agenții
 
@@ -66,3 +103,5 @@ Numele fabricilor sunt în [`docs/DESIGN.md`](../DESIGN.md) („Fabricile fiecă
 ## Pe telefon
 
 Texturile cerului se calculează în fundal, câteva milisecunde pe cadru (`src/scene/jobs.ts`). Până sunt gata, planeta are o singură culoare, iar norii lipsesc. Planetele, solul și clădirile sectorului următor se pregătesc după construirea Antenei, ca trecerea prin portal să nu aștepte.
+
+Fundalul viu se construiește câte o scenă pe cadru, după restul sectorului. Piesele care nu se mișcă sunt lipite într-un singur model, deci tot fundalul adaugă cel mult câteva zeci de desenări pe cadru, iar la schimbarea sectorului se eliberează din memorie (testat în `scenery.test.ts`).

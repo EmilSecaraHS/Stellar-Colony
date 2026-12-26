@@ -46,16 +46,16 @@ npm run simulate
 npx expo-doctor
 ```
 
-`npm test` rulează testele logicii (motor, salvare, sesiune, misiuni, formatarea numerelor, harta, așezarea cardului, preferințe, geometria asteroidului, mărimea suprafeței, înfățișarea sectoarelor, agenții), iar `npm run simulate` joacă sectoarele de două ori, cu un jucător care cumpără optim și cu unul relaxat, ajutat de agenți, și verifică ritmul (vezi „Ritmul” în `docs/DESIGN.md`).
+`npm test` rulează testele logicii (motor, salvare, sesiune, misiuni, formatarea numerelor, harta, așezarea cardului, preferințe, geometria asteroidului, mărimea suprafeței, înfățișarea și fundalurile sectoarelor, agenții, Star Map, orașele), iar `npm run simulate` joacă sectoarele de două ori, cu un jucător care cumpără optim și cu unul relaxat, ajutat de agenți, și verifică ritmul (vezi „Ritmul” în `docs/DESIGN.md`).
 
 ## Unde e codul
 
 | Folder | Ce conține |
 |---|---|
-| `src/game/` | Logica jocului, aceeași ca în versiunea web: motorul, agenții (`agents.ts`), construcția uriașă din Heart of Creation (`genesis.ts`), Copacul-lume și talentele din Living Worlds (`worldTree.ts`), numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
-| `src/data/` | `config.ts` (camera, asteroidul, plăcile, sectoarele, capitolele, seturile de nume, fabricile fiecărui sector, numele agenților) și `balance.ts` (economia). Tot ce se reglează e aici, ca în versiunea web. |
+| `src/game/` | Logica jocului, aceeași ca în versiunea web: motorul, agenții (`agents.ts`), construcția uriașă din Heart of Creation (`genesis.ts`), Copacul-lume și talentele din Living Worlds (`worldTree.ts`), harta spațiului (`starMap.ts`), numerele mari (break_infinity.js), salvarea (v4, citește și v3), sesiunea, misiunile, recomandările. |
+| `src/data/` | `config.ts` (camera, asteroidul, plăcile, sectoarele, capitolele, seturile de nume, fabricile fiecărui sector, numele agenților), `places.ts` (locurile de pe Star Map), `cities.ts` (orașele și cartierele lor) și `balance.ts` (economia). Tot ce se reglează e aici, ca în versiunea web. |
 | `src/platform/` | Ce ține de telefon: `storage.ts` (AsyncStorage), `lifecycle.ts` (fundal/revenire prin `AppState`), `back.ts` (Înapoi pe Android) și `localTools.ts` (loc pentru unelte de lucru din `src/local/`, folder ignorat de git). |
-| `src/scene/` | Scena 3D. `asteroid.ts`, `cameraRig.ts`, `world.ts`, `models.ts`, `effects.ts` sunt cele din versiunea web; `ColonyScene.ts` e adaptată la expo-gl; `textures.ts` + `raster.ts` + `jobs.ts` înlocuiesc texturile desenate pe canvas (vezi mai jos). Cum arată fiecare sector e în `sectors.ts`; cerul e în `sky.ts` + `skyTextures.ts`, construcția uriașă în `genesisEngine.ts`, iar formațiunile de pe sol în `props.ts`. Clădirile se fac din piesele din `parts.ts`: sectorul 1, nucleul și Antena în `models.ts`, celelalte sectoare câte un fișier în `factories/`. Roboțeii agenților sunt în `crew.ts`. |
+| `src/scene/` | Scena 3D. `asteroid.ts`, `cameraRig.ts`, `world.ts`, `models.ts`, `effects.ts` sunt cele din versiunea web; `ColonyScene.ts` e adaptată la expo-gl; `textures.ts` + `raster.ts` + `jobs.ts` înlocuiesc texturile desenate pe canvas (vezi mai jos). Cum arată fiecare sector e în `sectors.ts`; cerul e în `sky.ts` + `skyTextures.ts`, construcția uriașă în `genesisEngine.ts`, iar formațiunile de pe sol în `props.ts`. Fundalul viu al fiecărui sector (scenele de la orizont, ce trece pe cer și ce plutește în aer) e în `scenery/`, câte un fișier pe sezon, iar orașul care se deblochează în spatele coloniei e în `city/`. Clădirile se fac din piesele din `parts.ts`: sectorul 1, nucleul și Antena în `models.ts`, celelalte sectoare câte un fișier în `factories/`. Roboțeii agenților sunt în `crew.ts`. |
 | `src/ui/` | Interfața în React Native. `format.ts`, `mapLayout.ts`, `placement.ts`, `targets.ts`, `prefs.ts` sunt copiate din web (cu testele lor); restul e refăcut cu componente React Native. |
 | `src/assets/factories/` | Ilustrațiile unităților pentru meniuri: SVG pentru sectorul 1, nucleu și Antenă (aceleași ca pe web), poze ale modelelor 3D pentru celelalte sectoare (`sector-N/fM.png`). `src/ui/art.tsx` alege ilustrația după sector. |
 | `scripts/` | `simulate.test.ts` (simularea ritmului), `make-icons.mjs` (iconițele provizorii) și `portraits.mjs` (pozele fabricilor). |
@@ -170,7 +170,7 @@ npx eas-cli@latest build --platform android --profile production
 
 Verificat pe Windows:
 
-- Tipurile (`npm run typecheck`), cele 11 fișiere de teste (161 de teste) și simularea ritmului.
+- Tipurile (`npm run typecheck`), cele 22 de fișiere de teste (381 de teste) și simularea ritmului.
 - `npx expo-doctor`: 20 din 20 de verificări trecute.
 - Pachetele pentru Android și iOS se compilează în bytecode Hermes (`npx expo export --platform android --platform ios`).
 - În browser (Expo web, la mărime de telefon): scena 3D, HUD-ul, recomandările, cardurile (cu cumpărarea ținută apăsat), Info, Misiuni, Setările (cu glisorul), Perks, Sectors, toast-urile, Antena, meteoriții, portalul și trecerea în sectorul următor, salvarea și dialogul „Welcome back”. Ciupitul și răsucirea au fost verificate prin funcțiile scenei (browserul nu are două degete).

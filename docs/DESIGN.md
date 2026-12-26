@@ -38,6 +38,7 @@ Sunt cinci seturi de nume, pe aceeași poveste: industrial-spațial (implicit), 
 - Scena e 3D (Three.js), cu interfața ca strat 2D deasupra.
 - **Asteroidul** e o sferă cu raza de 22 de unități (o unitate = 100 px din planul hărții). Colonia stă pe calota de sus, iar harta plană e întinsă pe ea fără deformări: distanțele măsurate pe sol de la mijlocul coloniei sunt cele de pe hartă.
 - Dincolo de colonie, solul are denivelări, iar orizontul curbat se vede sus, pe cerul sectorului: stele, nebuloasă și planeta lui. Fiecare sector are harta lui (sol, formațiuni, lumină, cer): [`docs/art/levels.md`](art/levels.md).
+- **Fundalul e viu.** În fiecare sector se întâmplă altceva la orizont, pe cer și în aer: epave, vulcani, corăbii care trec, balene, baloane-ciupercă. Lista e tot în [`docs/art/levels.md`](art/levels.md).
 - **Solul** e rocă rece, cu granulație, praf, cratere cu marginea luminată și pietre (desenate toate dintr-o dată, prin instancing). Culoarea rocii se schimbă la fiecare sector, iar unele au chiciură, rugină, crăpături de lavă sau filoane de aur.
 - **Clădirile** sunt modele 3D low-poly (placeholdere cu mărimile finale), în picioare pe parcelele lor, perpendicular pe sol și cu fața spre camera de la pornire. Fiecare are lumina ei și o animație scurtă: inele care plutesc, miez care pulsează, lumini care pâlpâie. Cu fiecare stea, clădirea crește puțin.
 - **În fiecare sector fabricile sunt altele:** alt model, alt nume, altă poveste. Nucleul și Antena își păstrează forma, dar iau metalul sectorului. Lumina fiecărei unități rămâne aceeași peste tot, ca să o recunoști.
@@ -228,7 +229,7 @@ Sectoarele sunt grupate în **sezoane**. Sezonul 1, *The Way Out*, are 5 sectoar
 Un sector are patru etape:
 
 1. **Fabricile.** Le deblochezi în ordine. Bara din HUD arată drumul spre pragul de Stellar Energy al sectorului (toată energia strânsă de la început), în ordine de mărime.
-2. **Antena.** Ultima unitate, deasupra nucleului. Se poate construi după ultima fabrică. Cât timp e disponibilă, butonul sectorului duce la ea și strălucește când îți permiți prețul.
+2. **Antena.** Ultima unitate, deasupra nucleului. Deschide și zona sectorului de pe [Star Map](#star-map-harta-spațiului). Se poate construi după ultima fabrică. Cât timp e disponibilă, butonul sectorului duce la ea și strălucește când îți permiți prețul.
 3. **Meteoriții.** După construirea Antenei, meteoriții cad din cer pe solul din jurul coloniei. Se văd de departe, cu un inel pe sol și o rază de lumină, și strălucesc când îți permiți următorul. Fiecare costă mai mult decât cel dinainte. HUD-ul arată „Meteorites: 7/10”, iar butonul duce la cel mai apropiat de nucleu.
 4. **Portalul.** După ultimul meteorit, sub colonie apare un portal: un inel cu un vârtej, o rază de lumină și o undă pe sol. Camera se duce la el.
    - La atingerea lui, progresul se salvează, camera intră în portal, lumina acoperă ecranul și colonia trece în sectorul următor, cu pragul lui.
@@ -237,25 +238,62 @@ Un sector are patru etape:
 | Sector | Nume | Prag (HUD) | Antena | Meteoriți | Primul meteorit | Creștere |
 |---|---|---:|---:|---:|---:|---:|
 | 1 | Abandoned Asteroid | 100ac | 3.00ac | 10 | 5.00ac | ×1,35 |
-| 2 | Frost Belt | 3.00ae | 300ad | 12 | 600ad | ×1,3 |
-| 3 | Iron Moon | 100af | 800ae | 14 | 1.60af | ×1,25 |
-| 4 | Crimson Nebula | 800af | 500af | 16 | 330af | ×1,2 |
-| 5 | Galactic Rim | 30.0ag | 1.00ag | 18 | 560af | ×1,2 |
-| 6 | Star Nursery | 200ag | 3.00ag | 20 | 600af | ×1,2 |
-| 7 | Time Ruins | 1.10ah | 60.0ag | 22 | 12.0ag | ×1,2 |
-| 8 | Song Halls | 10.0ah | 600ag | 24 | 120ag | ×1,2 |
-| 9 | Prism Heaven | 100ah | 5.50ah | 26 | 1.10ah | ×1,2 |
-| 10 | The First Light | 1.20ai | 45.0ah | 28 | 9.00ah | ×1,2 |
-| 11 | Violet Abyss | 14.0ai | 300ah | 30 | 60.0ah | ×1,2 |
-| 12 | Jungle Moon | 680ai | 35.0ai | 20 | 11.5ai | ×1,2 |
-| 13 | Coral Deep | 5.00aj | 360ai | 22 | 120ai | ×1,2 |
-| 14 | Mushroom Hollow | 50.0aj | 2.70aj | 24 | 900ai | ×1,2 |
-| 15 | Firefly Marsh | 500aj | 20.0aj | 26 | 6.60aj | ×1,2 |
-| 16 | Pollen Storm | 5.00ak | 150aj | 28 | 50.0aj | ×1,2 |
-| 17 | Butterfly Vale | 50.0ak | 810aj | 30 | 270aj | ×1,2 |
-| 18 | The Great Tree | 500ak | 3.60ak | 32 | 1.20ak | ×1,2 |
+| 2 | Frost Belt | 9.50ae | 950ad | 12 | 1.90ae | ×1,3 |
+| 3 | Iron Moon | 410af | 63.0af | 14 | 130af | ×1,25 |
+| 4 | Crimson Nebula | 3.20ag | 2.00ag | 16 | 1.30ag | ×1,2 |
+| 5 | Galactic Rim | 180ag | 6.00ag | 18 | 3.30ag | ×1,2 |
+| 6 | Star Nursery | 1.20ah | 19.0ag | 20 | 3.80ag | ×1,2 |
+| 7 | Time Ruins | 16.0ah | 890ag | 22 | 170ag | ×1,2 |
+| 8 | Song Halls | 240ah | 14.0ah | 24 | 2.90ah | ×1,2 |
+| 9 | Prism Heaven | 3.60ai | 200ah | 26 | 40.0ah | ×1,2 |
+| 10 | The First Light | 71.0ai | 2.60ai | 28 | 540ah | ×1,2 |
+| 11 | Violet Abyss | 1.60aj | 35.0ai | 30 | 6.90ai | ×1,2 |
+| 12 | Jungle Moon | 68.0aj | 3.40aj | 20 | 1.20aj | ×1,2 |
+| 13 | Coral Deep | 980aj | 70.0aj | 22 | 23.0aj | ×1,2 |
+| 14 | Mushroom Hollow | 17.0ak | 920aj | 24 | 300aj | ×1,2 |
+| 15 | Firefly Marsh | 260ak | 10.0ak | 26 | 3.50ak | ×1,2 |
+| 16 | Pollen Storm | 4.40al | 130ak | 28 | 44.0ak | ×1,2 |
+| 17 | Butterfly Vale | 88.0al | 1.40al | 30 | 490ak | ×1,2 |
+| 18 | The Great Tree | 2.30am | 16.0al | 32 | 5.30al | ×1,2 |
 
 După ultimul sector nu mai apare portal: HUD-ul arată „All sectors complete”.
+
+## Star Map (harta spațiului)
+
+Locul unde energia strânsă are mereu ce cumpăra. În jurul fiecărei lumi sunt șase locuri ascunse în ceață, iar Antena le descoperă cu Stellar Energy.
+
+- **Zonele.** Fiecare Antenă deschide zona sectorului ei. Zonele lumilor terminate rămân deschise, deci te poți întoarce oricând la ele. Sunt 18 zone, cu 108 locuri: epave, luni, comete, ruine, porți, balene cosmice.
+- **Ceața.** Un loc nedescoperit e doar un petic de ceață pe hartă, cu bonusul lui la vedere. Le alegi în ce ordine vrei. La descoperire, ceața se ridică și apar desenul, numele și povestea locului.
+- **Prețul.** Toată zona costă cam un sfert din Antena și meteoriții sectorului ei. Fiecare loc e de 1,6 ori mai scump decât cel dinainte din aceeași zonă.
+- **Bonusurile** rămân pentru totdeauna:
+
+| Loc | Ce aduce | Câte într-o zonă |
+|---|---|---:|
+| Producție | toate clădirile +3% | 2 |
+| Meteoriți | meteoriții costă cu 2% mai puțin | 1 |
+| Depozit | depozitul nucleului +10% | 1 |
+| Rezervă | pe loc, producția a 60 de secunde | 1 |
+| Al șaselea, după sezon | locurile de pe hartă costă cu 5% mai puțin (sezonul 1), Starlight +10% (sezonul 2) sau Sap +10% (sezonul 3) | 1 |
+
+- **Zona completă.** Toate cele șase locuri găsite aduc încă 6% la producție. Cu toată harta descoperită, producția e de peste 8 ori mai mare.
+- Harta nu ține portalul pe loc: poți pleca mai departe și o poți termina mai târziu.
+
+Regulile sunt în `src/game/starMap.ts`, locurile în `src/data/places.ts`, valorile în `balance.ts`, iar desenele în `src/ui/placeArt.tsx`.
+
+## Orașul din spatele coloniei
+
+În spatele coloniei, pe un deal în trepte, stă orașul lumii în care ești. La început e doar o umbră cu margini care luminează. Îl deblochezi bucată cu bucată, cu Stellar Energy, chiar de la începutul sectorului. Fiecare lume are orașul ei, de la Haven, făcut din containere, până la satul din copaci de sub Copacul-lume.
+
+![Cele 18 orașe](art/cities.jpg)
+
+- **Bucățile.** Un oraș are 11 cartiere, în ce ordine vrei, și un monument în vârf, care se deblochează ultimul.
+- **Cum se deschide.** Atingi orașul, eticheta lui sau butonul rotund cu blocuri. Camera zboară la el, iar jos apare panoul cu bucata aleasă, prețul și „Unlock”. O atingere pe o bucată o alege. Cu săgețile te întorci la orașele vechi; îl închizi cu X sau cu butonul Înapoi al telefonului.
+- **Deblocarea.** Bucata sare la loc, prinde culoare și i se aprind ferestrele, sub o coloană de lumină. Când orașul e întreg, apar traficul, luminile de pe margini și scânteile.
+- **Bonusurile** rămân pentru totdeauna: fiecare bucată aduce 2% la toată producția, iar un oraș întreg încă 8%. Cu toate cele 18 orașe, producția e de peste 280 de ori mai mare.
+- **Prețul.** Fiecare bucată costă mai mult decât cea dinainte. Primul oraș pornește de la 2.00K și crește cu fabricile, de 38 de ori la fiecare pas. Din sectorul 2, tot orașul costă cam o cincime din Antena și meteoriții sectorului, iar bucățile cresc de 1,35 ori.
+- Orașul nu ține portalul pe loc: poți pleca mai departe și îl poți termina mai târziu.
+
+Regulile sunt în `src/game/city.ts`, numele în `src/data/cities.ts`, valorile în `balance.ts`, iar modelele în `src/scene/city/`.
 
 ## Genesis Engine (construcția uriașă)
 
@@ -298,30 +336,30 @@ Butonul cu steag din dreapta sus arată câte misiuni și upgrade-uri sunt gata 
 - arată implicit capitolul curent: capitolul 1 = sectorul 1 și așa mai departe;
 - capitolele trecute se deschid din tab-uri, iar cele viitoare au lacăt;
 - fiecare rând are o bară de progres și starea: „Locked”, „In progress” sau „Done”;
-- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena și meteoriții sectorului, iar în *Heart of Creation* și inelul sau nivelul unui avanpost; în *Living Worlds*, partea din copac și antrenamentul unui agent;
+- **misiunile** sunt deblocări, niveluri, Stellar Energy strânsă sau pe secundă, Antena, meteoriții, zona de pe Star Map și orașul sectorului, iar în *Heart of Creation* și inelul sau nivelul unui avanpost; în *Living Worlds*, partea din copac și antrenamentul unui agent;
 - **upgrade-urile** sunt trepte din Perks;
-- o atingere pe o misiune duce la unitatea ei, iar una pe un upgrade deschide Perks.
+- o atingere pe o misiune duce la unitatea ei, cea cu harta deschide Star Map, cea cu orașul duce camera la el, iar una pe un upgrade deschide Perks.
 
 | Capitol | Sector | Misiuni | Upgrade-uri |
 |---|---|---:|---:|
-| 1 · First Light | 1 | 13 | 8 |
-| 2 · Into the Cold | 2 | 8 | 6 |
-| 3 · Iron and Fire | 3 | 8 | 3 |
-| 4 · The Red Veil | 4 | 5 | 0 |
-| 5 · Edge of the Galaxy | 5 | 4 | 0 |
-| 6 · Where Stars Are Born | 6 | 5 | 0 |
-| 7 · The Oldest Clock | 7 | 5 | 0 |
-| 8 · A Song for the Dark | 8 | 5 | 0 |
-| 9 · Every Color at Once | 9 | 5 | 0 |
-| 10 · Let There Be Light | 10 | 5 | 0 |
-| 11 · Song of the Void | 11 | 5 | 0 |
-| 12 · Grown, Not Built | 12 | 5 | 0 |
-| 13 · Under Two Tides | 13 | 5 | 0 |
-| 14 · The Quiet Underground | 14 | 5 | 0 |
-| 15 · Lights in the Reeds | 15 | 5 | 0 |
-| 16 · A Storm of Gold | 16 | 5 | 0 |
-| 17 · A Thousand Wings | 17 | 5 | 0 |
-| 18 · The Tree That Holds the Sky | 18 | 5 | 0 |
+| 1 · First Light | 1 | 15 | 8 |
+| 2 · Into the Cold | 2 | 10 | 6 |
+| 3 · Iron and Fire | 3 | 10 | 3 |
+| 4 · The Red Veil | 4 | 7 | 0 |
+| 5 · Edge of the Galaxy | 5 | 6 | 0 |
+| 6 · Where Stars Are Born | 6 | 7 | 0 |
+| 7 · The Oldest Clock | 7 | 7 | 0 |
+| 8 · A Song for the Dark | 8 | 7 | 0 |
+| 9 · Every Color at Once | 9 | 7 | 0 |
+| 10 · Let There Be Light | 10 | 7 | 0 |
+| 11 · Song of the Void | 11 | 7 | 0 |
+| 12 · Grown, Not Built | 12 | 7 | 0 |
+| 13 · Under Two Tides | 13 | 7 | 0 |
+| 14 · The Quiet Underground | 14 | 7 | 0 |
+| 15 · Lights in the Reeds | 15 | 7 | 0 |
+| 16 · A Storm of Gold | 16 | 7 | 0 |
+| 17 · A Thousand Wings | 17 | 7 | 0 |
+| 18 · The Tree That Holds the Sky | 18 | 7 | 0 |
 
 Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în salvare.
 
@@ -331,7 +369,8 @@ Progresul misiunilor se calculează din starea jocului, deci nu ocupă loc în s
   - butoanele Info (stânga), misiuni și setări (dreapta), cu energia și venitul între ele;
   - butonul sectorului, cu bara etapei curente;
   - trei upgrade-uri recomandate. Atingerea uneia aduce clădirea în față și îi deschide cardul.
-- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți), Genesis (doar în *Heart of Creation*, cu numărul de segmente și avanposturi pe care ți le permiți), Tree (doar în *Living Worlds*, cu numărul de agenți pe care îi poți antrena) și Perks (cu numărul de perkuri pe care ți le permiți).
+- **Pe hartă:** butoanele din dreapta, cu orașul deasupra celor de cameră. Butonul lui are un punct când îți permiți o bucată.
+- **Jos:** Sectors (harta sectoarelor, cu „Go to the portal” când portalul e deschis), Agents (cu numărul de agenți pe care ți-i permiți), Map (Star Map, de la prima Antenă, cu numărul de zone în care îți permiți locul următor), Genesis (doar în *Heart of Creation*, cu numărul de segmente și avanposturi pe care ți le permiți), Tree (doar în *Living Worlds*, cu numărul de agenți pe care îi poți antrena) și Perks (cu numărul de perkuri pe care ți le permiți).
 
 ## Absența
 
@@ -347,7 +386,9 @@ Versiunea 4 adaugă:
 - meteoriții culeși;
 - agenții angajați, cu starea lor (pornit sau oprit). O salvare fără ei înseamnă că nu e angajat niciunul;
 - Starlight, segmentele forjate și nivelurile avanposturilor. O salvare fără ele începe construcția de la zero;
-- Sap, lăstarii, nivelurile și talentele agenților. O salvare fără ele începe copacul de la zero.
+- Sap, lăstarii, nivelurile și talentele agenților. O salvare fără ele începe copacul de la zero;
+- locurile descoperite pe Star Map. O salvare fără ele începe harta de la zero;
+- bucățile de oraș deblocate. O salvare fără ele începe cu toate orașele stinse.
 
 O salvare din versiunea 3 se citește mai departe, cu progresul păstrat. Preferințele (modul camerei) se salvează separat.
 
@@ -361,37 +402,38 @@ Sub 1.000, numerele apar întregi. Peste, apar cu cel mult trei cifre semnificat
 
 | | Minutul |
 |---|---:|
-| Solar Smelter | 0:40 |
-| Ion Refinery | 1:40 |
-| Plasma Reactor | 3:20 |
-| Graviton Tower | 5:20 |
-| Quantum Matrix | 8:15 |
-| Stellar Heart | 12:08 |
-| Singularity Gate | 19:10 |
-| Antena | 25:38 |
-| **Nivelul 1 complet** (ultimul meteorit, 2.02ac/s) | **27:53** |
-| Nivelul 2 | +14:33 |
-| Nivelul 3 | +20:10 |
-| Nivelul 4 | +21:02 |
-| Nivelul 5 | +26:03 |
-| Nivelul 6 | +28:30 |
-| Nivelul 7 | +29:37 |
-| Nivelul 8 | +31:00 |
-| Nivelul 9 | +32:15 |
-| Nivelul 10 | +33:09 |
-| Nivelul 11 | +34:39 |
-| Nivelul 12 | +32:04 |
-| Nivelul 13 | +29:29 |
-| Nivelul 14 | +29:49 |
-| Nivelul 15 | +30:18 |
-| Nivelul 16 | +33:20 |
-| Nivelul 17 | +32:30 |
-| Nivelul 18 | +37:03 |
-| **Total** | **523:24** |
+| Solar Smelter | 0:45 |
+| Ion Refinery | 1:55 |
+| Plasma Reactor | 3:45 |
+| Graviton Tower | 6:15 |
+| Quantum Matrix | 9:40 |
+| Stellar Heart | 13:33 |
+| Singularity Gate | 20:38 |
+| Antena | 26:09 |
+| **Nivelul 1 complet** (orașul, harta zonei și ultimul meteorit, 8.75ac/s) | **27:28** |
+| Nivelul 2 | +14:19 |
+| Nivelul 3 | +13:33 |
+| Nivelul 4 | +21:44 |
+| Nivelul 5 | +25:39 |
+| Nivelul 6 | +28:00 |
+| Nivelul 7 | +29:15 |
+| Nivelul 8 | +30:49 |
+| Nivelul 9 | +32:57 |
+| Nivelul 10 | +33:35 |
+| Nivelul 11 | +34:12 |
+| Nivelul 12 | +32:19 |
+| Nivelul 13 | +29:53 |
+| Nivelul 14 | +30:18 |
+| Nivelul 15 | +30:00 |
+| Nivelul 16 | +32:51 |
+| Nivelul 17 | +34:39 |
+| Nivelul 18 | +35:00 |
+| **Total** | **516:31** |
 
 - În primele 5 minute, între două cumpărări sunt cel mult 30 de secunde.
 - Jucătorul optim lasă Antena și meteoriții la final, când upgrade-urile nu mai merită. Un jucător obișnuit îi cumpără pe parcurs, deci termină ceva mai târziu.
 - După aproximativ o oră, toate clădirile ajung la maxim. Sectoarele 4 și 5 înseamnă mai ales meteoriți, cu ×2 la fiecare sector.
+- Star Map cere cam un sfert din cât costă Antena și meteoriții unui sector, iar orașul cam o cincime. Bonusurile lor întorc banii: prețurile sectoarelor 2–18 sunt gândite pentru un jucător care le cumpără pe parcurs. Fără oraș, sectorul 10 s-ar termina abia după 1.330 de minute, în loc de 257. Orașele vechi rămân însă ieftine față de venitul de mai târziu, deci cine le-a sărit recuperează repede.
 - Din sectorul 6, creșterea vine din Genesis Engine: segmentele înmulțesc producția, iar avanposturile sunt locul nou în care merg banii.
 - Din sectorul 12, creșterea vine din Copacul-lume, iar banii merg în antrenamentul agenților.
 
@@ -401,16 +443,16 @@ A doua simulare joacă relaxat: jucătorul se uită la joc din când în când, 
 
 | | Jucător optim | Relaxat, cu agenți |
 |---|---:|---:|
-| Nivelul 1 complet | 27:53 | 28:10 |
-| Nivelul 2 | 42:26 | 42:30 |
-| Nivelul 3 | 62:36 | 63:50 |
-| Nivelul 4 | 83:38 | 85:10 |
-| Nivelul 5 | 109:41 | 111:20 |
-| Nivelul 6 | 138:11 | 140:00 |
-| Nivelul 11 | 298:51 | 301:10 |
-| Nivelul 18 | 523:24 | 589:10 |
+| Nivelul 1 complet | 27:28 | 30:50 |
+| Nivelul 2 | 41:47 | 43:10 |
+| Nivelul 3 | 55:20 | 57:00 |
+| Nivelul 4 | 77:04 | 78:50 |
+| Nivelul 5 | 102:43 | 104:30 |
+| Nivelul 6 | 130:43 | 132:40 |
+| Nivelul 11 | 291:31 | 295:00 |
+| Nivelul 18 | 516:31 | 583:00 |
 
-Agenții nu fac jocul mai scurt: îl fac mai puțin obositor. Nivelul 1 cere aproximativ 160 de atingeri.
+Agenții nu fac jocul mai scurt: îl fac mai puțin obositor. Nivelul 1 cere aproximativ 180 de atingeri.
 
 ## Stil vizual
 
